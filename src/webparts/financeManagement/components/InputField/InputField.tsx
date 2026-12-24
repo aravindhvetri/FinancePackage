@@ -21,6 +21,9 @@ type DropdownProps = {
   checkmark?: boolean;
   highlightOnSelect?: boolean;
   value?: any;
+  filter?: boolean;
+  filterPlaceholder?: string;
+  style?: React.CSSProperties;
 };
 
 type InputTextProps = {
@@ -48,11 +51,13 @@ type CalendarProps = {
   showIcon?: boolean;
   showTime?: boolean;
   hourFormat?: "12" | "24";
+  dateFormat?: string;
 };
 
 type PeoplePickerProps = {
   type: "people-picker";
   context?: any;
+  disabled?: boolean;
   personSelectionLimit?: number;
   showtooltip?: boolean;
   ensureUser?: boolean;
@@ -75,6 +80,7 @@ type InputFieldProps = (
   disabled?: boolean;
   placeholder?: string;
   className?: string;
+  inputAreaClassName?: string;
   error?: string;
   labelClassName?: string;
 };
@@ -90,10 +96,21 @@ function InputField(props: InputFieldProps) {
           value={props.value}
           onChange={props.onChange}
           options={props.options}
+          optionLabel="label"
+          valueTemplate={(option) =>
+            option ? (
+              <div title={option.label}>{option.label}</div>
+            ) : (
+              <span>{props.placeholder || "Select an option"}</span>
+            )
+          }
           placeholder={props.placeholder || "Select an option"}
           disabled={props.disabled}
           className={classNames(styles.dropdown, props.className)}
-          //showClear
+          // showClear
+          filter={props.filter || false}
+          filterPlaceholder={props.filterPlaceholder || "Search"}
+          style={props.style}
         />
       );
     }
@@ -145,6 +162,7 @@ function InputField(props: InputFieldProps) {
           placeholder={props.placeholder}
           showTime={props.showTime}
           hourFormat={props.hourFormat}
+          dateFormat={props.dateFormat}
         />
       );
     }
@@ -161,6 +179,7 @@ function InputField(props: InputFieldProps) {
             webAbsoluteUrl={props.webAbsoluteUrl}
             defaultSelectedUsers={props.defaultSelectedUsers}
             onChange={props.onChange}
+            disabled={props.disabled}
           />
         </div>
       );
@@ -185,7 +204,9 @@ function InputField(props: InputFieldProps) {
         </label>
       )}
 
-      <div className={styles.inputArea}>{renderContent()}</div>
+      <div className={classNames(styles.inputArea, props.inputAreaClassName)}>
+        {renderContent()}
+      </div>
 
       {props.error && <small className={styles.errorText}>{props.error}</small>}
     </div>

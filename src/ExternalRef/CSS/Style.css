@@ -4,7 +4,7 @@
   max-width: 100% !important;
 }
 .ControlZone {
-  margin-top: 10px !important;
+  margin-top: 0 !important;
   margin-bottom: 0 !important;
 }
 .CanvasComponent .CanvasZone {
@@ -26,9 +26,11 @@ div[data-automation-id="pageHeader"] {
   display: none !important;
 }
 [data-automation-id="CanvasControl"] {
-    width: 100vw !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
 }
- 
+
 .pi-arrow-left {
   cursor: pointer;
 }
@@ -95,8 +97,21 @@ p,
 h5,
 h6,
 h1,
-span {
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif !important;
+span,
+button,
+input,
+select,
+textarea,
+table,
+th,
+td,
+label,
+li,
+a,
+small,
+strong,
+option {
+  font-family: "Poppins", sans-serif !important;
 }
 .pi {
   font-family: "primeicons" !important;
@@ -119,7 +134,9 @@ span {
 
 .p-toast .p-toast-message {
   margin: 0 0 1rem 0;
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.2), 0 4px 5px 0 rgba(0, 0, 0, 0.14),
+  box-shadow:
+    0 2px 4px -1px rgba(0, 0, 0, 0.2),
+    0 4px 5px 0 rgba(0, 0, 0, 0.14),
     0 1px 10px 0 rgba(0, 0, 0, 0.12);
   border-radius: 4px;
 }
@@ -159,7 +176,10 @@ span {
   border-radius: 50%;
 
   background: rgba(0, 0, 0, 0);
-  transition: background-color 0.3s, color 0.3s, box-shadow 0.3s;
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    box-shadow 0.3s;
 }
 
 .p-toast .p-toast-message .p-toast-icon-close:hover {
@@ -436,7 +456,7 @@ span {
   color: black;
   padding: 0 10px;
   font-size: 13px;
-  font-weight: 500;
+  /* font-weight: 500; */
 }
 
 .data-table-template .p-datatable-tbody > tr > td {
@@ -444,7 +464,7 @@ span {
 }
 
 .data-table-template .p-datatable-tbody > tr > td:first-child {
-  font-weight: 500;
+  font-weight: 400;
 }
 
 /*Divider */
@@ -911,10 +931,14 @@ th[role="columnheader"] a {
 
 .p-inputtext {
   color: black;
-  background: #F1F5F9;
+  /* background: #f1f5f9; */
+  background: white;
   padding: 0.5rem 0.5rem 0.5rem 0.5rem;
   border: 1px solid var(--Green);
-  transition: background-color 0.3s, color 0.3s, border-color 0.3s,
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    border-color 0.3s,
     box-shadow 0.3s;
   appearance: none;
   width: 100%;
@@ -953,13 +977,16 @@ th[role="columnheader"] a {
 }
 
 .p-dropdown {
-  background: #fff;
+  background: white;
   font-size: 13px;
   border: 1px solid var(--Green);
-  transition: background-color 0.3s, color 0.3s, border-color 0.3s,
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    border-color 0.3s,
     box-shadow 0.3s;
   border-radius: 4px;
-   width: 90% !important;
+  width: 90% !important;
 }
 
 .p-dropdown .p-dropdown-label:enabled:focus {
@@ -979,11 +1006,13 @@ th[role="columnheader"] a {
   color: var(--Green);
   border: 0 none;
   border-radius: 4px;
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.2), 0 4px 5px 0 rgba(0, 0, 0, 0.14),
+  box-shadow:
+    0 2px 4px -1px rgba(0, 0, 0, 0.2),
+    0 4px 5px 0 rgba(0, 0, 0, 0.14),
     0 1px 10px 0 rgba(0, 0, 0, 0.12);
 }
 
-.p-dropdown-panel .p-dropdown-header {
+/* .p-dropdown-panel .p-dropdown-header {
   padding: 0.5rem 1.5rem;
   border-bottom: 0 none;
   color: var(--Green);
@@ -991,6 +1020,13 @@ th[role="columnheader"] a {
   margin: 0;
   border-top-right-radius: 4px;
   border-top-left-radius: 4px;
+} */
+.p-dropdown-panel .p-dropdown-header {
+  background: #fff;
+  border-bottom: 0;
+  color: var(--Green);
+  margin: 0;
+  padding: 3px;
 }
 .p-dropdown.p-dropdown-clearable .p-dropdown-label {
   padding-right: 1.75rem;
@@ -1030,8 +1066,8 @@ th[role="columnheader"] a {
 }
 .ms-BasePicker-input {
   color: black;
-  background-color: #F1F5F9;
-
+  /* background-color: #f1f5f9; */
+  background-color: white;
   appearance: none;
   border-radius: 4px;
   margin: 0;
@@ -1077,7 +1113,9 @@ th[role="columnheader"] a {
 .p-datepicker:not(.p-datepicker-inline) {
   background: #fff;
   border: 0 none;
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.2), 0 4px 5px 0 rgba(0, 0, 0, 0.14),
+  box-shadow:
+    0 2px 4px -1px rgba(0, 0, 0, 0.2),
+    0 4px 5px 0 rgba(0, 0, 0, 0.14),
     0 1px 10px 0 rgba(0, 0, 0, 0.12);
 }
 
@@ -1104,7 +1142,10 @@ th[role="columnheader"] a {
   border: 0 none;
   background: rgba(0, 0, 0, 0);
   border-radius: 50%;
-  transition: background-color 0.3s, color 0.3s, box-shadow 0.3s;
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    box-shadow 0.3s;
 }
 
 .p-datepicker .p-datepicker-header .p-datepicker-prev:enabled:hover,
@@ -1131,7 +1172,10 @@ th[role="columnheader"] a {
 .p-datepicker .p-datepicker-header .p-datepicker-title .p-datepicker-year,
 .p-datepicker .p-datepicker-header .p-datepicker-title .p-datepicker-month {
   color: #000;
-  transition: background-color 0.3s, color 0.3s, box-shadow 0.3s;
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    box-shadow 0.3s;
   font-weight: 600;
   padding: 10px;
   font-size: 13px !important;
@@ -1221,7 +1265,10 @@ th[role="columnheader"] a {
   border: 0 none;
   background: rgba(0, 0, 0, 0);
   border-radius: 50%;
-  transition: background-color 0.3s, color 0.3s, box-shadow 0.3s;
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    box-shadow 0.3s;
 }
 
 .p-datepicker .p-timepicker button:enabled:hover {

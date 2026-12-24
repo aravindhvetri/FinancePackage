@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-floating-promises */
 import * as React from "react";
 //import styles from "./AddFreelancerStyle.module.scss";
 import { useState, useEffect } from "react";
@@ -24,6 +25,7 @@ interface AddFreelancerProps {
   mode: "ADD" | "VIEW" | "EDIT";
   selectedFreelancer: FreelancerData | null;
   setFreelancerMode: (mode: "ADD" | "VIEW" | "EDIT") => void;
+  freelancerData: FreelancerData[];
 }
 
 function AddFreelancer({
@@ -34,6 +36,7 @@ function AddFreelancer({
   mode,
   setFreelancerMode,
   onAddNewFreelancerClick,
+  freelancerData,
 }: AddFreelancerProps) {
   const [freelancerName, setFreelancerName] = useState("");
   const [mobileNo, setMobileNo] = useState("");
@@ -67,13 +70,12 @@ function AddFreelancer({
       setBankAccNamo(selectedFreelancer.AccountNumber || "");
       setBankIfscCode(selectedFreelancer.IFSCCode || "");
       setAdditionalDetails(selectedFreelancer.AdditionalDetails || "");
-      setSelectedTypeOfServices(
-        selectedFreelancer.TypeOfservice
-          ? { name: selectedFreelancer.TypeOfservice }
-          : null,
+      const selectedType = typeOfServices.find(
+        (item) => item.name === selectedFreelancer.TypeOfservice,
       );
+      setSelectedTypeOfServices(selectedType || null);
     }
-  }, [selectedFreelancer]);
+  }, [selectedFreelancer, typeOfServices]);
 
   useEffect(() => {
     const loadTypeOfService = async () => {
@@ -84,7 +86,6 @@ function AddFreelancer({
         toast.error("Failed to load roles");
       }
     };
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadTypeOfService();
   }, []);
 
@@ -94,7 +95,6 @@ function AddFreelancer({
       if (data) setFreelancerList(data);
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadFreelancers();
   }, []);
 
@@ -111,14 +111,67 @@ function AddFreelancer({
     return `FLC${String(lastNumber + 1).padStart(3, "0")}`;
   };
 
+  const validateBeforeSubmit = (): boolean => {
+    //freelancer name
+    if (!freelancerName.trim()) {
+      toast.warn("Please enter Freelancer Name");
+      return false;
+    }
+    if (
+      freelancerData.some(
+        (item) =>
+          item.FreelancerName?.trim().toLowerCase() ===
+            freelancerName.trim().toLowerCase() &&
+          item.ID !== selectedFreelancer?.ID,
+      )
+    ) {
+      toast.warn("Freelancer Name already exists");
+      return false;
+    }
+    // Mobile Number
+    if (mobileNo?.trim() && !/^\d{10}$/.test(mobileNo.trim())) {
+      toast.warn("Please enter a valid Mobile Number");
+      return false;
+    }
+    if (
+      freelancerData.some(
+        (item) =>
+          item.MobileNumberf?.toString() === mobileNo.trim() &&
+          item.ID !== selectedFreelancer?.ID,
+      )
+    ) {
+      toast.warn("Mobile No already exists");
+      return false;
+    }
+    // Email ID
+    if (emailId?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailId.trim())) {
+      toast.warn("Please enter a valid Email ID");
+      return false;
+    }
+
+    if (
+      freelancerData.some(
+        (item) =>
+          item.EmailID?.trim().toLowerCase() === emailId.trim().toLowerCase() &&
+          item.ID !== selectedFreelancer?.ID,
+      )
+    ) {
+      toast.warn("Email ID already exists");
+      return false;
+    }
+    return true;
+  };
+
   const handleSubmit = async () => {
     if (mode === "VIEW") return;
+
+    if (!validateBeforeSubmit()) return;
 
     const payload = {
       FreelancerName: freelancerName,
       AccountNumber: bankAccNo,
       IFSCCode: bankIfscCode,
-      MobileNumberf: Number(mobileNo),
+      MobileNumberf: mobileNo.trim() ? Number(mobileNo.trim()) : null,
       EmailID: emailId,
       AdditionalDetails: additionalDetails,
       GSTFreelancer: checked,
@@ -150,10 +203,10 @@ function AddFreelancer({
         await uploadFreelancerAttachment(itemId, attachment);
       }
 
-      fetchFreelancersDetails();
+      await fetchFreelancersDetails();
       onClose();
     } catch (err) {
-      toast.error("Failed to save vendor");
+      toast.error("Failed to save freelancer");
     }
   };
 
@@ -174,7 +227,6 @@ function AddFreelancer({
       }
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadAttachments();
   }, [selectedFreelancer]);
 
@@ -188,13 +240,13 @@ function AddFreelancer({
         IsDeleted: true,
       });
 
-      toast.success("Vendor deleted successfully");
+      toast.success("Freelancer deleted successfully");
 
       setShowProceedPopup(false);
       fetchFreelancersDetails(); // refresh table
       onClose(); // close modal
     } catch (error) {
-      toast.error("Failed to delete vendor");
+      toast.error("Failed to delete Freelancer");
     }
   };
 
@@ -280,7 +332,7 @@ function AddFreelancer({
           />
 
           <div className={styles.toggleField}>
-            <label className={styles.toggleLabel}>GST Freelacer</label>
+            <label className={styles.toggleLabel}>GST Freelancer</label>
             <input
               className={styles.checkBox}
               type="checkbox"

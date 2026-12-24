@@ -1,101 +1,95 @@
 .container {
-    width: 100%;
+  width: 100%;
 }
 
 .content {
-    padding: 16px;
+  padding: 12px 0px 12px 12px;
 }
 
 .headerRow {
-    display: flex;
-    align-items: end;
-    //justify-content: space-between;
-    justify-content: flex-end;
+  display: flex;
+  align-items: end;
+  justify-content: flex-end;
 }
 
 .actions {
-    display: flex;
-    gap: 12px;
-    margin-left: 16px;
-    width: 50%;
-    justify-content: flex-end;
+  display: flex;
+  gap: 12px;
+  margin-left: 16px;
+  width: 50%;
+  justify-content: flex-end;
 }
 
 .headerBtn {
-    background-color: #3F9F4E;
-    color: white;
-    font-weight: 500;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 4px;
-    cursor: pointer;
+  background-color: #3f9f4e;
+  color: white;
+  font-weight: 500;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 4px;
+  cursor: pointer;
 }
 
 .headerBtn:hover {
-    background-color: #0c5e30;
+  background-color: #0c5e30;
 }
 
 /* Filter row */
 .filterRow {
-    width: 100%;
-    margin-top: 20px;
-    display: flex;
-    justify-content: flex-end; //align-items: center;
-    gap: 16px;
-    padding: 12px 0;
-    border-top: 1px solid #e5e5e5;
-    ;
-    //justify-content: space-between;
-
+  width: 100%;
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0px 12px 12px;
+  border-top: 1px solid #e5e5e5;
 }
 
 /* Dropdown */
 .filterDropdown {
-    width: 220px;
-    height: 36px;
-    padding: 0 12px;
-    border: 1px solid rgb(238, 238, 238);
-    border-radius: 5px;
-    outline: none;
-    color: #555;
-    background-color: #fff;
-    cursor: pointer;
-    font-weight: 600;
+  width: 220px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgb(238, 238, 238);
+  border-radius: 5px;
+  outline: none;
+  color: #555;
+  background-color: #fff;
+  cursor: pointer;
+  font-weight: 600;
 }
 
-.filterDropdownVendor{
+.filterDropdownVendor {
   width: 160px !important;
-   font-weight: 600 !important;
+  font-weight: 600 !important;
+  // margin-top: 10px;
 }
 
 /* Search */
 .searchBox {
-    position: relative;
-    width: 220px;
+  position: relative;
+  width: 220px;
 }
 
 .searchInput {
-    width: 100%;
-    height: 36px;
-    padding: 0 36px 0 12px;
-     border: 1px solid #ced4da;
-    border-radius: 4px;
-    outline: none;
-    background-color: #f1f5f9;
-    font-weight: 600;
+  width: 100%;
+  height: 36px;
+  padding: 0 36px 0 12px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  outline: none;
+  background-color: white;
+  font-weight: 600;
 }
 
 .searchBox i {
-    position: absolute;
-    right: 10px;
-    top: 40%;
-    transform: translateY(-50%);
-     color: #555; //color: #0f763c;
-     font-weight: 600; 
-}
-
-.checkBox{
-   
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #555; //color: #0f763c;
+  font-weight: 600;
 }
 
 .modalHeader {
@@ -121,7 +115,9 @@
   cursor: pointer;
   padding: 6px;
   border-radius: 50%;
-  transition: background-color 0.2s ease, transform 0.15s ease;
+  transition:
+    background-color 0.2s ease,
+    transform 0.15s ease;
 }
 
 .editIcon:hover {
@@ -159,14 +155,14 @@
     color: #555 !important;
   }
 
-  &.active{
-    background-color: #3F9F4E;
+  &.active {
+    background-color: #3f9f4e;
     border: none;
     border-radius: 5px;
     font-weight: 500;
   }
 
-  &.inActive{
+  &.inActive {
     background-color: gray;
     border: none;
     border-radius: 5px;
@@ -189,17 +185,288 @@
 }
 
 .ellipsisCell {
-  display: inline-block;   /* important */
- // max-width: 120px;
+  display: inline-block; /* important */
+  // max-width: 120px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: middle;
 }
 
-
+//#0f763c
 
 //#0f763c
 
+.container {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
 
-//#0f763c
+.freelancerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 74px;
+  padding: 14px 24px;
+  border: 1px solid #e1e9ef;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(28, 54, 75, 0.04);
+}
+
+.pageTitle {
+  margin: 0;
+  color: #399d50;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.addFreelancerButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #3f9f4e;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+
+  i {
+    font-size: 12px;
+  }
+
+  &:hover {
+    background: #2f8841;
+    box-shadow: 0 3px 8px rgba(34, 112, 52, 0.2);
+  }
+}
+
+.freelancerPanel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #e1e9ef;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(28, 54, 75, 0.04);
+}
+
+.filterRow {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-height: 72px;
+  margin: 0;
+  padding: 12px 24px;
+  border: 0;
+  border-bottom: 1px solid #d5e6d8;
+  background: #edf6ef;
+}
+
+.filterGroup,
+.filterActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.filterActions {
+  margin-left: 0;
+}
+
+.filterDropdownFreelancer,
+.filterRow :global(.p-dropdown) {
+  width: 180px !important;
+  height: 38px;
+  border: 1px solid #b9d2bd;
+  border-radius: 12px;
+  background: #fff;
+  color: #233447;
+  font-weight: 400 !important;
+}
+
+.filterRow :global(.p-dropdown:hover) {
+  border-color: #77aa80;
+}
+
+.filterRow :global(.p-dropdown.p-focus) {
+  border-color: #3f9f4e;
+  box-shadow: 0 0 0 2px rgba(63, 159, 78, 0.16);
+}
+
+.filterRow :global(.p-dropdown .p-dropdown-label) {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  color: #233447;
+}
+
+.searchBox {
+  position: relative;
+  width: 300px;
+  max-width: 100%;
+}
+
+.searchInput {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px 0 38px;
+  box-sizing: border-box;
+  border: 1px solid #b9d2bd;
+  border-radius: 22px;
+  outline: none;
+  background: #fff;
+  color: #34445a;
+  font-size: 14px;
+  font-weight: 400;
+
+  &:focus {
+    border-color: #3f9f4e;
+    box-shadow: 0 0 0 2px rgba(63, 159, 78, 0.16);
+  }
+
+  &::placeholder {
+    color: #64748b;
+  }
+}
+
+.searchBox i {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  transform: translateY(-50%);
+  color: #39a451;
+  line-height: 1;
+}
+
+.filterResetBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #9de9df;
+  border-radius: 12px;
+  background: #dff8f5;
+  color: #32a76c;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+
+  &:hover {
+    background: #c9f2ec;
+  }
+}
+
+.content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.content :global(.customDataTable) {
+  width: 100%;
+  height: 100%;
+}
+
+.content :global(.customDataTable .p-datatable-table) {
+  width: 100%;
+  min-width: 1435px;
+  table-layout: auto;
+}
+
+.content :global(.p-datatable-table-container) {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+}
+
+.content :global(.customDataTable .p-datatable-thead > tr > th) {
+  height: 56px;
+  padding: 0 12px;
+}
+
+.content :global(.customDataTable .p-datatable-tbody > tr) {
+  height: 58px;
+}
+
+.content :global(.customDataTable .p-datatable-tbody > tr > td) {
+  padding: 0 12px;
+  border-bottom: 1px solid #e8eef3;
+}
+
+.content :global(.customDataTable .p-datatable-tbody > tr:last-child > td) {
+  border-bottom: 0;
+}
+
+.primaryCell {
+  // color: #1f2e43;
+  font-weight: 400;
+}
+
+.secondaryCell {
+  // color: #718096;
+  font-weight: 400;
+}
+
+@media (max-width: 900px) {
+  .freelancerHeader {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .filterRow {
+    padding: 12px 16px;
+  }
+
+  .filterActions {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .freelancerHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .filterGroup,
+  .filterActions {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .filterDropdownFreelancer {
+    width: 100% !important;
+  }
+
+  .searchBox {
+    flex: 1 1 200px;
+  }
+}

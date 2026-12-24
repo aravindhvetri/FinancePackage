@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-floating-promises */
 import * as React from "react";
 import { useState, useEffect } from "react";
 import styles from "./VendorStyle.module.scss";
@@ -108,7 +109,6 @@ function VendorDashboard({
   };
 
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     fetchVendorsDetails();
   }, []);
 
@@ -188,9 +188,15 @@ function VendorDashboard({
     );
   };
 
-  const ellipsisTemplate = (value?: string, maxWidth: string = "120px") => (
+  const ellipsisTemplate = (
+    value?: string,
+    maxWidth: string = "120px",
+    cellClassName?: string,
+  ) => (
     <span
-      className={styles.ellipsisCell}
+      className={`${styles.ellipsisCell}${
+        cellClassName ? ` ${cellClassName}` : ""
+      }`}
       style={{ maxWidth }}
       title={value || ""}
     >
@@ -200,156 +206,214 @@ function VendorDashboard({
 
   return (
     <div className={styles.container}>
-      <div className={styles.headerRow}>
-        <div className={styles.actions}>
-          <button className={styles.headerBtn} onClick={onAddNewVendorClick}>
-            Add Vendor
-          </button>
+      <section className={styles.vendorHeader}>
+        <h1 className={styles.pageTitle}>Vendor</h1>
+        <button
+          type="button"
+          className={styles.addVendorButton}
+          onClick={onAddNewVendorClick}
+        >
+          <i className="fa-solid fa-plus" />
+          <span>Add Vendor</span>
+        </button>
+      </section>
 
-          <button
-            className={styles.headerBtn}
-            onClick={() => {
-              setSelectedTypeOfService("All");
-              setSelectedActiceVendor("Active");
-              setSearchText("");
+      <section className={styles.vendorPanel}>
+        <div className={styles.filterRow}>
+          <div className={styles.filterGroup}>
+            <InputField
+              type="dropdown"
+              label=""
+              id="typeOfService"
+              value={selectedTypeOfService}
+              onChange={(e) => setSelectedTypeOfService(e.value)}
+              options={typeOfServiceOptions}
+              //placeholder="Select Type"
+              className={styles.filterDropdownVendor}
+            />
 
-              // eslint-disable-next-line @typescript-eslint/no-floating-promises
-              fetchVendorsDetails();
-            }}
-          >
-            {" "}
-            <i className="fa-solid fa-arrow-rotate-right" />
-          </button>
-        </div>
-      </div>
-      <div className={styles.filterRow}>
-        <InputField
-          type="dropdown"
-          label=""
-          id="typeOfService"
-          value={selectedTypeOfService}
-          onChange={(e) => setSelectedTypeOfService(e.value)}
-          options={typeOfServiceOptions}
-          //placeholder="Select Type"
-          className={styles.filterDropdownVendor}
-        />
-
-        <InputField
-          type="dropdown"
-          label=""
-          id="status"
-          value={selectedActiceVendor}
-          onChange={(e) => setSelectedActiceVendor(e.value)}
-          options={[
-            { label: "Active", value: "Active" },
-            { label: "Inactive", value: "Inactive" },
-          ]}
-          //placeholder="Select Type"
-          className={styles.filterDropdownVendor}
-        />
-
-        <div className={styles.searchBox}>
-          <input
-            type="text"
-            placeholder="Search..."
-            className={styles.searchInput}
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-          />
-          <i className="fa-solid fa-magnifying-glass" />
-        </div>
-      </div>
-
-      <div className={styles.content}>
-        {vendorDataLoading ? (
-          <div className={styles.loaderWrapper}>
-            <img
-              src={loaderLogo}
-              alt="Loading..."
-              className={styles.loaderImage}
+            <InputField
+              type="dropdown"
+              label=""
+              id="status"
+              value={selectedActiceVendor}
+              onChange={(e) => setSelectedActiceVendor(e.value)}
+              options={[
+                { label: "Active", value: "Active" },
+                { label: "Inactive", value: "Inactive" },
+              ]}
+              //placeholder="Select Type"
+              className={styles.filterDropdownVendor}
             />
           </div>
-        ) : (
-          <Table
-            value={filteredVendorData}
-            dataKey={"Id"}
-            loading={vendorDataLoading}
-            paginator
-            rows={10}
-            emptyMessage="No data available"
-            onRowClick={(e) => {
-              setSelectedVendor(e.data as VendorData);
-              setVendorMode("VIEW");
-              setShowVendorModal(true);
-            }}
-            columns={[
-              {
-                field: "VendorID",
-                header: "Vendor Id",
-                body: (rowData) => ellipsisTemplate(rowData.VendorID),
-              },
-              {
-                field: "VendorName",
-                header: "Vendor Name",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.VendorName, "120px"),
-              },
-              {
-                field: "TypeOfservice",
-                header: "Types of Service",
-                body: (rowData) => ellipsisTemplate(rowData.TypeOfservice),
-              },
-              {
-                field: "ActiveStatus",
-                header: "Active Status",
-                body: (rowData) => rowActiveStatus(rowData),
-              },
-              {
-                field: "GSTNumber",
-                header: "GST Vendor",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.GSTNumber || "-", "100px"),
-              },
-              {
-                field: "MobileNumber",
-                header: "Mobile No",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.MobileNumber || "-"),
-              },
-              {
-                field: "EmailID",
-                header: "Email Id",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.EmailID || "-", "100px"),
-              },
-              {
-                field: "BankName",
-                header: "Bank Name",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.BankName || "-", "100px"),
-              },
 
-              {
-                field: "AccountNumber",
-                header: "Account Number",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.AccountNumber || "-", "100px"),
-              },
-              {
-                field: "IFSCCode",
-                header: "IFSC Code",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.IFSCCode || "-", "100px"),
-              },
-              {
-                field: "Actions",
-                header: "Actions",
-                body: (rowData) => rowActions(rowData),
-              },
-            ]}
-          />
-        )}
-      </div>
+          <div className={styles.filterActions}>
+            <div className={styles.searchBox}>
+              <input
+                type="text"
+                placeholder="Search..."
+                className={styles.searchInput}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+              />
+              <i className="fa-solid fa-magnifying-glass" />
+            </div>
+            <button
+              type="button"
+              className={styles.filterResetBtn}
+              onClick={() => {
+                setSelectedTypeOfService("All");
+                setSelectedActiceVendor("Active");
+                setSearchText("");
+                fetchVendorsDetails();
+              }}
+              aria-label="Reset filters and refresh vendors"
+            >
+              <i className="fa-solid fa-arrow-rotate-right" />
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.content}>
+          {vendorDataLoading ? (
+            <div className={styles.loaderWrapper}>
+              <img
+                src={loaderLogo}
+                alt="Loading..."
+                className={styles.loaderImage}
+              />
+            </div>
+          ) : (
+            <Table
+              value={filteredVendorData}
+              dataKey={"Id"}
+              loading={vendorDataLoading}
+              paginator
+              rows={10}
+              emptyMessage="No data available"
+              onRowClick={(e) => {
+                setSelectedVendor(e.data as VendorData);
+                setVendorMode("VIEW");
+                setShowVendorModal(true);
+              }}
+              columns={[
+                {
+                  field: "VendorID",
+                  header: "Vendor Id",
+                  style: { minWidth: "105px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.VendorID,
+                      "100px",
+                      styles.primaryCell,
+                    ),
+                },
+                {
+                  field: "VendorName",
+                  header: "Vendor Name",
+                  style: { minWidth: "160px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.VendorName,
+                      "160px",
+                      styles.primaryCell,
+                    ),
+                },
+                {
+                  field: "TypeOfservice",
+                  header: "Types of Service",
+                  style: { minWidth: "140px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.TypeOfservice,
+                      "130px",
+                      styles.secondaryCell,
+                    ),
+                },
+                {
+                  field: "ActiveStatus",
+                  header: "Active Status",
+                  style: { minWidth: "120px" },
+                  body: (rowData) => rowActiveStatus(rowData),
+                },
+                {
+                  field: "GSTNumber",
+                  header: "GST Vendor",
+                  style: { minWidth: "120px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.GSTNumber || "-",
+                      "125px",
+                      styles.secondaryCell,
+                    ),
+                },
+                {
+                  field: "MobileNumber",
+                  header: "Mobile No",
+                  style: { minWidth: "130px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.MobileNumber || "-",
+                      "125px",
+                      styles.secondaryCell,
+                    ),
+                },
+                {
+                  field: "EmailID",
+                  header: "Email Id",
+                  style: { minWidth: "180px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.EmailID || "-",
+                      "185px",
+                      styles.secondaryCell,
+                    ),
+                },
+                {
+                  field: "BankName",
+                  header: "Bank Name",
+                  style: { minWidth: "140px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.BankName || "-",
+                      "135px",
+                      styles.secondaryCell,
+                    ),
+                },
+
+                {
+                  field: "AccountNumber",
+                  header: "Account Number",
+                  style: { minWidth: "150px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.AccountNumber || "-",
+                      "145px",
+                      styles.secondaryCell,
+                    ),
+                },
+                {
+                  field: "IFSCCode",
+                  header: "IFSC Code",
+                  style: { minWidth: "100px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.IFSCCode || "-",
+                      "95px",
+                      styles.secondaryCell,
+                    ),
+                },
+                {
+                  field: "Actions",
+                  header: "Actions",
+                  style: { minWidth: "90px" },
+                  body: (rowData) => rowActions(rowData),
+                },
+              ]}
+            />
+          )}
+        </div>
+      </section>
       <SideModal
         title={
           vendorMode === "VIEW"
@@ -371,6 +435,7 @@ function VendorDashboard({
           fetchVendorsDetails={fetchVendorsDetails}
           selectedVendor={selectedVendor}
           setVendorMode={setVendorMode}
+          vendorData={vendorData}
         />
       </SideModal>
     </div>

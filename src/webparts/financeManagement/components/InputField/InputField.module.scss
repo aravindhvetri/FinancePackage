@@ -1,13 +1,13 @@
 .field {
-    margin-bottom: 12px;
+  margin-bottom: 0px;
 }
 
 .label {
-    display: inline-block;
-    font-weight: 600;
-    margin-bottom: 8px;
-    color: #0B4D53;
-    font-size: 13px;
+  display: inline-block;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #0b4d53;
+  font-size: 13px;
 }
 
 .inputArea,
@@ -16,34 +16,32 @@
 .inputText,
 .calendar,
 .peoplePicker input {
-    //width: 100%;
-     width: 90%;
-   
+  //width: 100%;
+  width: 90%;
 }
 
 .dropdown,
 .inputText,
 .calendar,
 .peoplePicker input {
-    //height: 44px;
-    height: 35px;
-    
+  //height: 44px;
+  height: 35px;
 }
 
 .inputTextarea,
-.inputText{
-    border: 1px solid #ced4da !important;
-    border-radius: 4px !important;
+.inputText {
+  border: 1px solid #ced4da !important;
+  border-radius: 4px !important;
 
-    &:enabled:focus,
-    &:focus {
-        border: 1px solid #b7b7b7 !important;
-    }
+  &:enabled:focus,
+  &:focus {
+    border: 1px solid #b7b7b7 !important;
+  }
 }
 
 .calendar input {
-    border: 1px solid #ced4da !important;
-    border-radius: 4px !important;
+  border: 1px solid #ced4da !important;
+  border-radius: 4px !important;
 }
 
 :global(.p-calendar .p-datepicker-trigger) {
@@ -52,7 +50,6 @@
   border-radius: 4px;
   color: #fff; // Optional: make icon white for contrast
 }
-
 
 .peoplePicker {
   width: 100%;
@@ -66,17 +63,16 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    background-color: #F1F5F9;
+    background-color: white;
   }
 
   :global(.ms-PeoplePicker-selectedItems) {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-
   }
-  :global(.ms-BasePicker-text){
-border: none !important;
+  :global(.ms-BasePicker-text) {
+    border: none !important;
   }
 
   :global(.ms-PeoplePicker-input) {
@@ -91,7 +87,6 @@ border: none !important;
   :global(.ms-PeoplePicker-persona) {
     margin: 0;
   }
-  
 }
 .errorText {
   color: #ef4444;

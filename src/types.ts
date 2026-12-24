@@ -119,9 +119,9 @@ export interface RequestPaymentData {
   RequestID: number;
   TDS: number;
   OtherDeductions: number;
-  CGSTAmount: number;
-  IGSTAmount: number;
-  SGST: number;
+  CGSTAmount: number | null;
+  IGSTAmount: number | null;
+  SGST: number | null;
   Reference: string;
   Remarks: string;
   Amount: number;

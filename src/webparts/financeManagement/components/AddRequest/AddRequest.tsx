@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-floating-promises */
 import * as React from "react";
 import styles from "./AddRequest.module.scss";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Button } from "primereact/button";
 import SideModal from "../SideModal/SideModal";
 import InputField from "../InputField/InputField";
@@ -13,6 +14,7 @@ import {
   ProjectTagData,
   IDepartmentData,
   IEntityData,
+  PaymentTypeData,
 } from "../../../../types";
 import {
   fetchCategoryChoices,
@@ -22,6 +24,11 @@ import {
   uploadPaymentRequestAttachment,
   fetchDepartmentChoices,
   fetchEntityChoices,
+  getRequestAttachments,
+  fetchPaymentType,
+  addNewSubCategory,
+  addNewCategory,
+  addPaymentTypeChoice,
 } from "../../../../CommonServices/PaymentRequestService";
 import { toast } from "react-toastify";
 import { fetchVendors } from "../../../../CommonServices/VendorService";
@@ -37,7 +44,7 @@ interface AddRequestProps {
   onClose: () => void;
   onAddNewRequestClick: () => void;
   selectedRow?: any;
-  refreshDashboard: () => void;
+  refreshDashboard: () => Promise<void>;
 }
 
 type SubCategoryOption = {
@@ -49,6 +56,21 @@ type SubCategoryOption = {
 type YearOption = {
   Year: number;
 };
+
+const months = [
+  { Name: "Jan" },
+  { Name: "Feb" },
+  { Name: "Mar" },
+  { Name: "Apr" },
+  { Name: "May" },
+  { Name: "Jun" },
+  { Name: "Jul" },
+  { Name: "Aug" },
+  { Name: "Sep" },
+  { Name: "Oct" },
+  { Name: "Nov" },
+  { Name: "Dec" },
+];
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 function AddRequest({
@@ -103,6 +125,14 @@ function AddRequest({
   const [files, setFiles] = useState<File[]>([]);
   const [errors, setErrors] = useState<any>({});
   const [isCloneInitialized, setIsCloneInitialized] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newSubCategoryName, setNewSubCategoryName] = useState("");
+  const [paymentType, setpaymentType] = useState<PaymentTypeData[]>([]);
+
+  console.log("SelectedRow at AddRequest: ", selectedRow);
+  console.log("SelectedRow file at AddRequest: ", files);
 
   const validateField = (name: string, value: any) => {
     let message = "";
@@ -139,21 +169,6 @@ function AddRequest({
     }));
   };
 
-  const months = [
-    { Name: "Jan" },
-    { Name: "Feb" },
-    { Name: "Mar" },
-    { Name: "Apr" },
-    { Name: "May" },
-    { Name: "Jun" },
-    { Name: "Jul" },
-    { Name: "Aug" },
-    { Name: "Sep" },
-    { Name: "Oct" },
-    { Name: "Nov" },
-    { Name: "Dec" },
-  ];
-
   const [selectedMonth, setSelectedMonth] = useState<{ Name: string } | null>(
     null,
   );
@@ -172,7 +187,6 @@ function AddRequest({
         toast.error("Failed to load roles");
       }
     };
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadProjectTags();
   }, []);
 
@@ -185,7 +199,6 @@ function AddRequest({
         toast.error("Failed to load roles");
       }
     };
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadDepartmentChoices();
   }, []);
 
@@ -198,7 +211,6 @@ function AddRequest({
         toast.error("Failed to load entities");
       }
     };
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadEntityChoices();
   }, []);
 
@@ -206,12 +218,11 @@ function AddRequest({
     const loadCatogories = async () => {
       const { data, error } = await fetchCategoryChoices();
       if (data) {
-        setCategories(data);
+        setCategories(data.filter((category) => category.code !== "All"));
       } else {
         toast.error("Failed to load roles");
       }
     };
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadCatogories();
   }, []);
 
@@ -228,37 +239,37 @@ function AddRequest({
     ]);
   }, []);
 
-  useEffect(() => {
-    const loadVendors = async () => {
-      const { data, error } = await fetchVendors();
-      if (data) {
-        const filtered = data.filter(
-          (item) => item.IsDeleted !== true && item.ActiveStatus === true,
-        );
-        setVendors(filtered);
-      } else {
-        toast.error("Failed to load roles");
-      }
-    };
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    loadVendors();
+  const refreshVendors = useCallback(async () => {
+    const { data } = await fetchVendors();
+    if (data) {
+      const filtered = data.filter(
+        (item) => item.IsDeleted !== true && item.ActiveStatus === true,
+      );
+      setVendors(filtered);
+    } else {
+      toast.error("Failed to load vendors");
+    }
   }, []);
 
   useEffect(() => {
-    const loadFreelancers = async () => {
-      const { data, error } = await fetchFreelancers();
-      if (data) {
-        const filtered = data.filter(
-          (item) => item.IsDeleted !== true && item.ActiveStatus === true,
-        );
-        setFreelancers(filtered);
-      } else {
-        toast.error("Failed to load roles");
-      }
-    };
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    loadFreelancers();
+    refreshVendors();
+  }, [refreshVendors]);
+
+  const refreshFreelancers = useCallback(async () => {
+    const { data } = await fetchFreelancers();
+    if (data) {
+      const filtered = data.filter(
+        (item) => item.IsDeleted !== true && item.ActiveStatus === true,
+      );
+      setFreelancers(filtered);
+    } else {
+      toast.error("Failed to load freelancers");
+    }
   }, []);
+
+  useEffect(() => {
+    refreshFreelancers();
+  }, [refreshFreelancers]);
 
   useEffect(() => {
     const loadSubCategories = async () => {
@@ -277,7 +288,6 @@ function AddRequest({
       }
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadSubCategories();
   }, []);
 
@@ -327,7 +337,10 @@ function AddRequest({
 
     if (
       categoryName === "Freelancer Payment" ||
-      categoryName === "Vendor Payments"
+      categoryName === "Vendor Payments" ||
+      categoryName === "EB bills" ||
+      categoryName === "Rent" ||
+      categoryName === "Telecommunication and internet Expenses"
     ) {
       return mapToDropdownOptions(typeOfService, {
         label: (i) => i.Name,
@@ -357,11 +370,11 @@ function AddRequest({
     "Employee benefits",
     "Reimbursement",
     "EB bills",
-    "Internet recharges",
+    "Telecommunication and internet Expenses",
     "Rent",
     "Group health insurance",
     "Transfer of funds-miscellaneous",
-    "Labour Welfare Fund",
+    //"Labour Welfare Fund",
   ];
 
   const isCategoryWithPayment =
@@ -371,7 +384,7 @@ function AddRequest({
     "Salary",
     "PF",
     "ESI",
-    "Profess tax",
+    "Professional tax",
     "GST",
     "TDS",
   ];
@@ -381,17 +394,19 @@ function AddRequest({
 
   const visiblePaymentTo = [
     "EB bills",
-    "Internet recharges",
+    "Telecommunication and internet Expenses",
     "Rent",
-    "PF",
-    "ESI",
-    "Profess tax",
-    "GST",
-    "TDS",
+    //"PF",
+    //"ESI",
+    //"Professional tax",
+    //"GST",
+    //"TDS",
     "Vendor Payments",
     "Freelancer Payment",
     "Group health insurance",
-    "Salary",
+    //"Salary",
+    "Employee benefits",
+    "Petty Cash",
   ];
 
   const isPaymentTo =
@@ -403,7 +418,7 @@ function AddRequest({
     "Employee benefits",
     "Reimbursement",
     "EB bills",
-    "Internet recharges",
+    "Telecommunication and internet Expenses",
     "Rent",
     "Group health insurance",
     "TDS",
@@ -428,11 +443,11 @@ function AddRequest({
     "Freelancer Payment",
     "Vendor Payments",
     "EB bills",
-    "Internet recharges",
+    "Telecommunication and internet Expenses",
     "Rent",
     "PF",
     "ESI",
-    "Profess tax",
+    "Professional tax",
     "GST",
     "Group health insurance",
     "Transfer of funds-miscellaneous",
@@ -499,7 +514,7 @@ function AddRequest({
         "Employee benefits",
         "Reimbursement",
         "EB bills",
-        "Internet recharges",
+        "Telecommunication and internet Expenses",
       ].includes(category) &&
       !selectedSubCategory
     ) {
@@ -517,7 +532,9 @@ function AddRequest({
 
     // 4️⃣ Month & Year validation
     if (
-      ["Salary", "PF", "ESI", "Profess tax", "GST", "TDS"].includes(category) &&
+      ["Salary", "PF", "ESI", "Professional tax", "GST", "TDS"].includes(
+        category,
+      ) &&
       (!selectedMonth || !selectedYear)
     ) {
       toast.warn("Please Select Month and Year");
@@ -612,11 +629,11 @@ function AddRequest({
         "Transfer of funds-miscellaneous",
         "Labour Welfare Fund",
         "EB bills",
-        "Internet recharges",
+        "Telecommunication and internet Expenses",
         "Rent",
         "PF",
         "ESI",
-        "Profess tax",
+        "Professional tax",
         "GST",
         "TDS",
         "Salary",
@@ -656,7 +673,7 @@ function AddRequest({
         "Salary",
         "PF",
         "ESI",
-        "Profess tax",
+        "Professional tax",
         "GST",
         "TDS",
       ].includes(category || "")
@@ -689,6 +706,8 @@ function AddRequest({
   };
 
   const submitRequest = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       const { id, requestId } = await createRequest();
       // await uploadAttachments(id, requestId);
@@ -701,12 +720,102 @@ function AddRequest({
       }
 
       toast.success("Request added successfully");
-      refreshDashboard();
+      await refreshDashboard();
       setShowConfirm(false);
       onClose(); // optional: close modal
     } catch (err) {
       toast.error("Failed to submit request");
       console.error(err);
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleAddCategory = async () => {
+    if (!newCategoryName.trim()) {
+      toast.warn("Main category is required");
+      return;
+    }
+
+    const mainCategory = newCategoryName.trim();
+    const subCategory = newSubCategoryName.trim();
+
+    try {
+      // duplicate check (main category)
+      const existingMain = paymentType.some(
+        (item) => item.name.toLowerCase() === mainCategory.toLowerCase(),
+      );
+
+      if (existingMain) {
+        toast.warn("Main category already exists");
+        return;
+      }
+
+      // STEP 1 — Add choice column category
+      const choiceResult = await addPaymentTypeChoice(mainCategory);
+
+      if (!choiceResult.success) {
+        toast.error(choiceResult.message);
+        return;
+      }
+
+      setCategories((currentCategories) =>
+        currentCategories.some(
+          (category) =>
+            category.code.toLowerCase() === mainCategory.toLowerCase(),
+        )
+          ? currentCategories
+          : [...currentCategories, { name: mainCategory, code: mainCategory }],
+      );
+
+      // STEP 2 — Add MainCategory list item
+      const mainCategoryResponse = await addNewCategory({
+        MainCategory: mainCategory,
+      });
+
+      if (mainCategoryResponse.error) {
+        toast.error(
+          "Category added in choice column but failed in MainCategory list",
+        );
+
+        return;
+      }
+
+      const mainCategoryID =
+        mainCategoryResponse?.data?.data?.ID ||
+        mainCategoryResponse?.data?.data?.ID;
+
+      // STEP 3 — Add SubCategory (optional)
+      if (subCategory) {
+        const subCategoryResponse = await addNewSubCategory({
+          Subcategory: subCategory,
+
+          MaincategoryId: mainCategoryID, // lookup column requires Id
+        });
+
+        if (subCategoryResponse.error) {
+          toast.error("Main category created but subcategory failed");
+
+          return;
+        }
+      }
+
+      // refresh dropdown category list
+      const { data } = await fetchPaymentType();
+
+      if (data) {
+        setpaymentType(data);
+      }
+
+      toast.success("Category created successfully");
+
+      // reset modal state
+      setNewCategoryName("");
+      setNewSubCategoryName("");
+      setShowCategoryModal(false);
+    } catch (error) {
+      console.error(error);
+
+      toast.error("Something went wrong");
     }
   };
 
@@ -717,11 +826,11 @@ function AddRequest({
   const vendorCategories = [
     "Vendor Payments",
     "EB bills",
-    "Internet recharges",
+    "Telecommunication and internet Expenses",
     "Rent",
     "PF",
     "ESI",
-    "Profess tax",
+    "Professional tax",
     "GST",
     "TDS",
     "Group health insurance",
@@ -771,117 +880,125 @@ function AddRequest({
   }, [selectedRow, categories]);
 
   useEffect(() => {
-    console.log("Clone populate effect executed");
+    const populateCloneData = async () => {
+      if (!selectedRow) return;
 
-    if (!selectedRow) return;
+      if (!selectedCategory) return;
+      if (isCloneInitialized) return;
 
-    if (!selectedCategory) return;
-    if (isCloneInitialized) return;
+      if (selectedCategory.name !== selectedRow.PaymentType) return;
 
-    if (selectedCategory.name !== selectedRow.PaymentType) return;
-
-    // TYPE OF SERVICE (Goods / Services)
-    if (
-      selectedRow.TypeOfService &&
-      (selectedRow.PaymentType === "Vendor Payments" ||
-        selectedRow.PaymentType === "Freelancer Payment")
-    ) {
-      const serviceMatch = typeOfService.find(
-        (t) => t.Name === selectedRow.TypeOfService,
-      );
-
-      if (serviceMatch) {
-        setSelectedTypeOfService(serviceMatch);
+      // Wait until the required dropdown data is loaded
+      if (
+        !freelancers.length ||
+        !tags.length ||
+        !department.length ||
+        !entity.length ||
+        !typeOfService.length
+      ) {
+        return;
       }
-    }
 
-    // SUB CATEGORY
-    if (selectedRow.RequestForsubCategoryId) {
-      const subMatch = subCategories.find(
-        (s) => s.Id === selectedRow.RequestForsubCategoryId,
-      );
+      // TYPE OF SERVICE (Goods / Services)
+      if (
+        selectedRow.TypeOfService &&
+        (selectedRow.PaymentType === "Vendor Payments" ||
+          selectedRow.PaymentType === "Freelancer Payment")
+      ) {
+        const serviceMatch = typeOfService.find(
+          (t) => t.Name === selectedRow.TypeOfService,
+        );
 
-      if (subMatch) {
-        setSelectedSubCategory(subMatch);
+        if (serviceMatch) {
+          setSelectedTypeOfService(serviceMatch);
+        }
       }
-    }
 
-    // VENDOR
-    if (selectedRow.VendorName?.Id) {
-      const vendorMatch = vendors.find(
-        (v) => v.Id === selectedRow.VendorName.Id,
-      );
+      // SUB CATEGORY
+      if (selectedRow.RequestForsubCategoryId) {
+        const subMatch = subCategories.find(
+          (s) => s.Id === selectedRow.RequestForsubCategoryId,
+        );
 
-      if (vendorMatch) {
-        setSelectedPaymentToVendor(vendorMatch);
-        setSelectedVendor(vendorMatch);
+        if (subMatch) {
+          setSelectedSubCategory(subMatch);
+        }
       }
-    }
 
-    // FREELANCER
-    if (selectedRow.PaymentFor?.Id) {
-      const freelancerMatch = freelancers.find(
-        (f) => f.Id === selectedRow.PaymentFor.Id,
-      );
+      // VENDOR
+      if (selectedRow.VendorName?.Id) {
+        const vendorMatch = vendors.find(
+          (v) => v.Id === selectedRow.VendorName.Id,
+        );
 
-      if (freelancerMatch) {
-        setSelectedFreelancers(freelancerMatch);
+        if (vendorMatch) {
+          setSelectedPaymentToVendor(vendorMatch);
+          setSelectedVendor(vendorMatch);
+        }
       }
-    }
 
-    // MONTH / YEAR
-    if (selectedRow.SubcategoryDate) {
-      const [month, year] = selectedRow.SubcategoryDate.split("/");
+      // FREELANCER
+      if (selectedRow.PaymentFor?.Id) {
+        const freelancerMatch = freelancers.find(
+          (f) => f.Id === selectedRow.PaymentFor.Id,
+        );
 
-      const monthMatch = months.find((m) => m.Name === month);
-      const yearMatch = years.find((y) => y.Year.toString() === year);
-
-      if (monthMatch) setSelectedMonth(monthMatch);
-      if (yearMatch) setSelectedYear(yearMatch);
-    }
-
-    // AMOUNT
-    setAmount(selectedRow.Amount?.toString() || "");
-
-    // INVOICE
-    setChecked(selectedRow.InvoiceNotApplicable || false);
-
-    setInvoiceNumber(selectedRow.InvoiceNumber || "");
-
-    // DESCRIPTION
-    setDescription(selectedRow.Description || "");
-
-    // TAG
-    if (selectedRow.Tags) {
-      const tagMatch = tags.find((tag) => tag.Title === selectedRow.Tags);
-
-      if (tagMatch) {
-        setSelectedTag(tagMatch);
+        if (freelancerMatch) {
+          setSelectedFreelancers(freelancerMatch);
+        }
       }
-    }
-    //DEPARTMENT
-    if (selectedRow.Department) {
-      const departmentMatch = department.find(
-        (d) => d.code === selectedRow.Department.code,
-      );
 
-      if (departmentMatch) {
-        setSelectedDepartment(departmentMatch);
+      // MONTH / YEAR
+      if (selectedRow.SubcategoryDate) {
+        const [month, year] = selectedRow.SubcategoryDate.split("/");
+
+        const monthMatch = months.find((m) => m.Name === month);
+        const yearMatch = years.find((y) => y.Year.toString() === year);
+
+        if (monthMatch) setSelectedMonth(monthMatch);
+        if (yearMatch) setSelectedYear(yearMatch);
       }
-    }
-    //Entity
-    if (selectedRow.Entity) {
-      const entityMatch = entity.find(
-        (e) => e.code === selectedRow.Entity.code,
-      );
 
-      if (entityMatch) {
-        setSelectedEntity(entityMatch);
+      // AMOUNT
+      setAmount(selectedRow.Amount?.toString() || "");
+
+      // INVOICE
+      setChecked(selectedRow.InvoiceNotApplicable || false);
+
+      setInvoiceNumber(selectedRow.InvoiceNumber || "");
+
+      // DESCRIPTION
+      setDescription(selectedRow.Description || "");
+
+      // TAG
+      if (selectedRow.Tags) {
+        const tagMatch = tags.find((tag) => tag.Title === selectedRow.Tags);
+
+        if (tagMatch) {
+          setSelectedTag(tagMatch);
+        }
       }
-    }
+      //DEPARTMENT
+      if (selectedRow.Department) {
+        const departmentMatch = department.find(
+          (d) => d.name === selectedRow.Department,
+        );
 
-    // SPENT BY
-    /*if (selectedRow.SpentBy?.Email) {
+        if (departmentMatch) {
+          setSelectedDepartment(departmentMatch);
+        }
+      }
+      //Entity
+      if (selectedRow.Entity) {
+        const entityMatch = entity.find((e) => e.name === selectedRow.Entity);
+
+        if (entityMatch) {
+          setSelectedEntity(entityMatch);
+        }
+      }
+
+      // SPENT BY
+      /*if (selectedRow.SpentBy?.Email) {
       setSelectedUsers([
         {
           text: selectedRow.SpentBy.DisplayName,
@@ -889,18 +1006,38 @@ function AddRequest({
         },
       ]);
     }*/
-    if (selectedRow.SpentBy) {
-      setSelectedUsers([
-        {
-          id: selectedRow.SpentBy.Id,
-          text: selectedRow.SpentBy.Title,
-          secondaryText: selectedRow.SpentBy.EMail,
-          loginName: selectedRow.SpentBy.EMail,
-        },
-      ]);
-    }
+      if (selectedRow.SpentBy) {
+        setSelectedUsers([
+          {
+            id: selectedRow.SpentBy.Id,
+            text: selectedRow.SpentBy.Title,
+            secondaryText: selectedRow.SpentBy.EMail,
+            loginName: selectedRow.SpentBy.EMail,
+          },
+        ]);
+      }
 
-    setIsCloneInitialized(true);
+      // Get original request attachments
+      const result = await getRequestAttachments(String(selectedRow.RequestID));
+
+      if (result.data && result.data.length > 0) {
+        const clonedFiles = await Promise.all(
+          result.data.map(async (attachment: any) => {
+            const response = await fetch(attachment.FileRef);
+            const blob = await response.blob();
+
+            return new File([blob], attachment.FileLeafRef, {
+              type: blob.type,
+            });
+          }),
+        );
+
+        setFiles(clonedFiles);
+      }
+
+      setIsCloneInitialized(true);
+    };
+    populateCloneData();
   }, [
     selectedCategory,
     selectedRow,
@@ -919,16 +1056,25 @@ function AddRequest({
     setIsCloneInitialized(false);
   }, [selectedRow?.Id]);
 
-  console.log("selectedRow", selectedRow);
   return (
     <div className={styles.container}>
       <div className={styles.formGrid}>
         <InputField
           type="dropdown"
-          label="Category"
+          label={
+            <span className={styles.labelWithIcon}>
+              <span className={styles.categoryLabel}>Category</span>
+              {/* <span className={styles.iconGroup}> */}
+              <i
+                className="fa-solid fa-plus"
+                title="Add"
+                onClick={() => setShowCategoryModal(true)}
+              />
+              {/* </span> */}
+            </span>
+          }
           id="category"
           value={selectedCategory}
-          //onChange={(e) => setSelectedCategory(e.value); validateField("category", e.value)}
           onChange={(e) => {
             setSelectedCategory(e.value);
             validateField("category", e.value);
@@ -937,17 +1083,17 @@ function AddRequest({
             label: (i) => i.name,
             value: (i) => i,
           })}
+          labelClassName={styles.iconLabel}
           placeholder="Select"
-          className="w-full"
+          className={styles.iconDropdown}
           checkmark
           highlightOnSelect={false}
-          labelClassName={styles.categoryLabel}
         />
 
         {isCategoryWithPayment && (
           <InputField
             type="dropdown"
-            label={subCategoryLabel} //"Sub Category"
+            label={subCategoryLabel}
             id="subCategory"
             //value={selectedTypeOfService}
             value={
@@ -1023,14 +1169,10 @@ function AddRequest({
         )}
 
         {isPaymentTo && (
-          <InputField
-            type="dropdown"
-            label={
-              <span className={styles.labelWithIcon}>
-                <span>
-                  Payment To <span className={styles.requiredStar}>*</span>
-                </span>
-
+          <div className={styles.paymentToField}>
+            <label className={styles.paymentToHeader} htmlFor="paymentto">
+              <span className={styles.labelWithIcon2}>
+                <span className={styles.categoryLabel}>Payment To</span>
                 <span className={styles.iconGroup}>
                   {isAddIcon && (
                     <i
@@ -1048,36 +1190,43 @@ function AddRequest({
                   )}
                 </span>
               </span>
-            }
-            id="paymentto"
-            value={
-              selectedCategory?.name === "Freelancer Payment"
-                ? selectedFreelancers
-                : selectedPaymentToVendor
-            }
-            onChange={(e) => {
-              if (selectedCategory?.name === "Freelancer Payment") {
-                setSelectedFreelancers(e.value);
-              } else {
-                setSelectedPaymentToVendor(e.value);
+            </label>
+            <InputField
+              type="dropdown"
+              key={selectedCategory?.name ?? ""}
+              id="paymentto"
+              value={
+                selectedCategory?.name === "Freelancer Payment"
+                  ? selectedFreelancers
+                  : selectedPaymentToVendor
               }
-            }}
-            options={
-              selectedCategory?.name === "Freelancer Payment"
-                ? mapToDropdownOptions(freelancers, {
-                    label: (i) => i.FreelancerName, // adjust field name if needed
-                    value: (i) => i,
-                  })
-                : mapToDropdownOptions(vendors, {
-                    label: (i) => i.VendorName,
-                    value: (i) => i,
-                  })
-            }
-            placeholder="Select"
-            className="w-full"
-            checkmark
-            highlightOnSelect={false}
-          />
+              onChange={(e) => {
+                if (selectedCategory?.name === "Freelancer Payment") {
+                  setSelectedFreelancers(e.value);
+                } else {
+                  setSelectedPaymentToVendor(e.value);
+                }
+              }}
+              options={
+                selectedCategory?.name === "Freelancer Payment"
+                  ? mapToDropdownOptions(freelancers, {
+                      label: (i) => i.FreelancerName, // adjust field name if needed
+                      value: (i) => i,
+                    })
+                  : mapToDropdownOptions(vendors, {
+                      label: (i) => i.VendorName,
+                      value: (i) => i,
+                    })
+              }
+              placeholder="Select"
+              className={styles.paymentToDropdown}
+              inputAreaClassName={styles.paymentToInputArea}
+              checkmark
+              highlightOnSelect={false}
+              filter
+              filterPlaceholder="Search"
+            />
+          </div>
         )}
         <InputField
           type="input-text"
@@ -1131,15 +1280,17 @@ function AddRequest({
           />
         </div>
 
-        <InputField
-          type="input-text"
-          label="Invoice Number"
-          id="invoicenumber"
-          className="w-full"
-          placeholder="Enter"
-          value={invoiceNumber}
-          onChange={(e) => setInvoiceNumber(e.target.value)}
-        />
+        {checked && (
+          <InputField
+            type="input-text"
+            label="Invoice Number"
+            id="invoicenumber"
+            className="w-full"
+            placeholder="Enter"
+            value={invoiceNumber}
+            onChange={(e) => setInvoiceNumber(e.target.value)}
+          />
+        )}
 
         <InputField
           type="dropdown"
@@ -1182,11 +1333,7 @@ function AddRequest({
         />
         <InputField
           type="dropdown"
-          label={
-            <span>
-              Practice <span className={styles.requiredStar}>*</span>
-            </span>
-          }
+          label="Practice"
           id="department"
           value={selectedDepartment}
           onChange={(e) => {
@@ -1201,14 +1348,11 @@ function AddRequest({
           className="w-full"
           checkmark
           highlightOnSelect={false}
+          labelClassName={styles.categoryLabel}
         />
         <InputField
           type="dropdown"
-          label={
-            <span>
-              Entity <span className={styles.requiredStar}>*</span>
-            </span>
-          }
+          label="Entity"
           id="entity"
           value={selectedEntity}
           onChange={(e) => {
@@ -1223,6 +1367,7 @@ function AddRequest({
           className="w-full"
           checkmark
           highlightOnSelect={false}
+          labelClassName={styles.categoryLabel}
         />
         <InputField
           type="input-textarea"
@@ -1232,29 +1377,92 @@ function AddRequest({
           autoResize
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          rows={5}
+          rows={3}
           className="w-full"
         />
-        <div className={styles.attachmentField}>
-          <label className={styles.label}>Attachments</label>
+      </div>
+      <div className={styles.attachmentField}>
+        <label className={styles.label}>Attachments</label>
 
-          <div className={styles.fileInputWrapper}>
-            <label className={styles.fileButton}>
-              Choose File
-              <input
-                type="file"
-                className={styles.hiddenInput}
-                onChange={(e) => {
-                  if (e.target.files) {
-                    setFiles(Array.from(e.target.files));
-                  }
-                }}
-              />
-            </label>
-
-            <span className={styles.fileName}>
-              {files.length > 0 ? files[0].name : "No file chosen"}
+        <div className={styles.fileInputWrapper}>
+          <label className={styles.uploadDropzone}>
+            <span className={styles.uploadIcon}>
+              <i className="fa-solid fa-cloud-arrow-up" aria-hidden="true" />
             </span>
+            <span className={styles.uploadPrompt}>
+              <span className={styles.plusSign}>+</span>
+              <span className={styles.uploadText}>Choose file</span>
+            </span>
+            <span className={styles.supportedText}>
+              Choose one or more files to attach
+            </span>
+            <input
+              type="file"
+              multiple
+              className={styles.hiddenInput}
+              onChange={(e) => {
+                const selectedFiles = Array.from(e.target.files || []);
+                setFiles((currentFiles) => {
+                  const additions = selectedFiles.filter(
+                    (file, index) =>
+                      !currentFiles.some(
+                        (currentFile) =>
+                          currentFile.name === file.name &&
+                          currentFile.size === file.size &&
+                          currentFile.lastModified === file.lastModified,
+                      ) &&
+                      !selectedFiles
+                        .slice(0, index)
+                        .some(
+                          (previousFile) =>
+                            previousFile.name === file.name &&
+                            previousFile.size === file.size &&
+                            previousFile.lastModified === file.lastModified,
+                        ),
+                  );
+                  return [...currentFiles, ...additions];
+                });
+                e.target.value = "";
+              }}
+            />
+          </label>
+
+          <div className={styles.selectedSection}>
+            <h4 className={styles.selectedFilesTitle}>
+              Selected Files ({files.length})
+            </h4>
+            {files.length > 0 ? (
+              <div className={styles.selectedFilesList}>
+                {files.map((file, index) => (
+                  <div
+                    className={styles.selectedFileRow}
+                    key={`${file.name}-${index}`}
+                  >
+                    <i
+                      className={`fa-solid fa-file ${styles.selectedFileIcon}`}
+                      aria-hidden="true"
+                    />
+                    <span className={styles.selectedFileName}>{file.name}</span>
+                    <button
+                      type="button"
+                      className={styles.removeFileButton}
+                      onClick={() =>
+                        setFiles((currentFiles) =>
+                          currentFiles.filter(
+                            (_, fileIndex) => fileIndex !== index,
+                          ),
+                        )
+                      }
+                      aria-label={`Remove ${file.name}`}
+                    >
+                      <i className="fa-solid fa-xmark" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className={styles.noFiles}>No file chosen</div>
+            )}
           </div>
         </div>
       </div>
@@ -1287,6 +1495,7 @@ function AddRequest({
               <Button
                 label="Yes"
                 onClick={submitRequest}
+                disabled={isSubmitting}
                 className={styles.submitButton}
               />
             </div>
@@ -1313,13 +1522,14 @@ function AddRequest({
           <AddVendor
             context={context}
             onClose={() => setShowPopup(false)}
-            fetchVendorsDetails={() => {}}
+            fetchVendorsDetails={refreshVendors}
             selectedVendor={
               popupMode === "VIEW" ? selectedVendorForPopup : null
             }
             mode={popupMode}
             setVendorMode={() => {}}
             onAddNewVendorClick={() => {}}
+            vendorData={vendors}
           />
         )}
 
@@ -1328,16 +1538,60 @@ function AddRequest({
           <AddFreelancer
             context={context}
             onClose={() => setShowPopup(false)}
-            fetchFreelancersDetails={() => {}}
+            fetchFreelancersDetails={refreshFreelancers}
             selectedFreelancer={
               popupMode === "VIEW" ? selectedFreelancerForPopup : null
             }
             mode={popupMode}
             setFreelancerMode={() => {}}
             onAddNewFreelancerClick={() => {}}
+            freelancerData={freelancers}
           />
         )}
       </SideModal>
+      {showCategoryModal && (
+        <div className={styles.confirmOverlay}>
+          <div className={styles.confirmBox}>
+            <p className={styles.ctgryHeaderLbl}>Add Category</p>
+            <div className={styles.ctgryCon}>
+              <InputField
+                type="input-text"
+                label="Category Name"
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder="Enter category name"
+                labelClassName={styles.categoryLabel}
+              />
+            </div>
+            <div className={styles.ctgryCon}>
+              <InputField
+                type="input-text"
+                label="Sub Category"
+                value={newSubCategoryName}
+                onChange={(e) => setNewSubCategoryName(e.target.value)}
+                placeholder="Enter sub category"
+              />
+            </div>
+
+            <div className={styles.confirmButtons}>
+              <Button
+                label="Cancel"
+                onClick={() => {
+                  setShowCategoryModal(false);
+                  setNewCategoryName("");
+                  setNewSubCategoryName("");
+                }}
+                className={styles.cancelButton}
+              />
+              <Button
+                label="Submit"
+                onClick={handleAddCategory}
+                className={styles.submitButton}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

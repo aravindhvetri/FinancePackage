@@ -61,10 +61,13 @@ export const fetchCategoryChoices = async () => {
     });
 
     // Format for PrimeReact dropdown
-    const categories = response.Choices.map((choice: string) => ({
-      name: choice,
-      code: choice,
-    }));
+    const categories = [
+      { name: "All", code: "All" },
+      ...response.Choices.map((choice: string) => ({
+        name: choice,
+        code: choice,
+      })),
+    ];
 
     return { data: categories };
   } catch (error) {
@@ -183,11 +186,13 @@ export const fetchStatus = async () => {
     });
 
     // Format for PrimeReact dropdown
-    const categories = response.Choices.map((choice: string) => ({
-      name: choice,
-      code: choice,
-    }));
-
+    const categories = [
+      { name: "All", code: "All" },
+      ...response.Choices.map((choice: string) => ({
+        name: choice,
+        code: choice,
+      })),
+    ];
     return { data: categories };
   } catch (error) {
     console.error("Error fetching role choices:", error);
@@ -203,11 +208,13 @@ export const fetchPaymentType = async () => {
     });
 
     // Format for PrimeReact dropdown
-    const categories = response.Choices.map((choice: string) => ({
-      name: choice,
-      code: choice,
-    }));
-
+    const categories = [
+      { name: "All", code: "All" },
+      ...response.Choices.map((choice: string) => ({
+        name: choice,
+        code: choice,
+      })),
+    ];
     return { data: categories };
   } catch (error) {
     console.error("Error fetching role choices:", error);
@@ -340,13 +347,6 @@ export const uploadPaymentRequestAttachment = async (
   file: File,
 ) => {
   try {
-    // ✅ ensure folder exists first
-    await SPServices.SPCreateFolder({
-      LibraryName: "AttachmentsDetailsNew",
-      FolderName: requestId,
-    });
-
-    // ✅ then upload file
     const response = await SPServices.SPUploadFileToFolder({
       LibraryName: "AttachmentsDetailsNew",
       FolderName: requestId,
@@ -358,6 +358,16 @@ export const uploadPaymentRequestAttachment = async (
   } catch (error) {
     console.error("Error uploading file:", error);
 
+    return { error };
+  }
+};
+
+export const downloadPaymentRequestAttachment = async (fileRef: string) => {
+  try {
+    const data = await sp.web.getFileByServerRelativePath(fileRef).getBuffer();
+    return { data };
+  } catch (error) {
+    console.error("Error downloading request attachment:", error);
     return { error };
   }
 };

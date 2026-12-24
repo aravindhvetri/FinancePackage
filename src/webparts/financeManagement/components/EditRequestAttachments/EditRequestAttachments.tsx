@@ -127,49 +127,124 @@ function EditRequestAttachments({ requestId }: Props) {
 
     return { icon: "fa-file", color: "#546E7A" };
   };
+
+  const removeSelectedFile = (index: number) => {
+    setNewFiles((currentFiles) =>
+      currentFiles.filter((_, fileIndex) => fileIndex !== index),
+    );
+  };
+
   return (
     <div className={styles.container}>
       <ConfirmDialog />
-      {/* Upload */}
-      <div className={styles.uploadBox}>
-        <label className={styles.uploadBox}>
-          <span className={styles.uploadText}>+ New file</span>
-          <span className={styles.subText}> or drag and drop</span>
+      <div className={styles.uploadSection}>
+        <h3 className={styles.sectionTitle}>Upload Files</h3>
+        <div className={styles.uploadBody}>
+          <label className={styles.uploadDropzone}>
+            <i
+              className={`fa-solid fa-cloud-arrow-up ${styles.uploadIcon}`}
+              aria-hidden="true"
+            />
+            <div className={styles.uploadPrompt}>
+              <span className={styles.plusSign}>+</span>
+              <span className={styles.uploadText}>Upload file</span>
+            </div>
+            <div className={styles.supportedText}>
+              Choose one or more files to attach
+            </div>
+            <input
+              type="file"
+              multiple
+              onChange={(e) => {
+                const selectedFiles = Array.from(e.target.files || []);
+                setNewFiles((currentFiles) => {
+                  const additions = selectedFiles.filter(
+                    (file, index) =>
+                      !currentFiles.some(
+                        (currentFile) =>
+                          currentFile.name === file.name &&
+                          currentFile.size === file.size &&
+                          currentFile.lastModified === file.lastModified,
+                      ) &&
+                      !selectedFiles
+                        .slice(0, index)
+                        .some(
+                          (previousFile) =>
+                            previousFile.name === file.name &&
+                            previousFile.size === file.size &&
+                            previousFile.lastModified === file.lastModified,
+                        ),
+                  );
+                  return [...currentFiles, ...additions];
+                });
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <div className={styles.selectedSection}>
+            <div className={styles.selectedHeader}>
+              <h4 className={styles.selectedTitle}>
+                Selected Files ({newFiles.length})
+              </h4>
+              {newFiles.length > 0 && (
+                <button
+                  type="button"
+                  className={styles.clearBtn}
+                  onClick={() => setNewFiles([])}
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
+            {newFiles.length > 0 ? (
+              <div className={styles.selectedFiles}>
+                {newFiles.map((file, index) => {
+                  const fileIcon = getFileIconStyle(file.name);
 
-          <input
-            type="file"
-            multiple
-            onChange={(e) => {
-              if (e.target.files) {
-                setNewFiles(Array.from(e.target.files));
-              }
-            }}
-          />
-        </label>
-
-        {/* ✅ Selected files preview */}
-        {newFiles.length > 0 && (
-          <div className={styles.selectedFiles}>
-            {newFiles.map((file, index) => (
-              <div key={index} className={styles.fileItem}>
-                {file.name}
+                  return (
+                    <div
+                      key={`${file.name}-${index}`}
+                      className={styles.fileItem}
+                    >
+                      <i
+                        className={`fa-solid ${fileIcon.icon} ${styles.selectedFileIcon}`}
+                        style={{ color: fileIcon.color }}
+                      />
+                      <div className={styles.fileInfo}>
+                        <span className={styles.selectedFileName}>
+                          {file.name}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className={styles.removeFileBtn}
+                        onClick={() => removeSelectedFile(index)}
+                        aria-label={`Remove ${file.name}`}
+                      >
+                        <i className="fa-solid fa-xmark" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
+            ) : (
+              <div className={styles.noFiles}>No file chosen</div>
+            )}
+            {newFiles.length > 0 && (
+              <div className={styles.uploadActions}>
+                <button
+                  type="button"
+                  className={styles.uploadBtn}
+                  onClick={handleUpload}
+                  disabled={!newFiles.length || uploading}
+                >
+                  <i className="fa-solid fa-upload" />
+                  {uploading ? "Uploading..." : "Save Files"}
+                </button>
+              </div>
+            )}
           </div>
-        )}
-
-        {/*<button className={styles.uploadBtn} onClick={handleUpload}>
-          Upload
-        </button>*/}
-        <button
-          className={`${styles.uploadBtn} ${
-            !newFiles.length ? styles.uploadBtnDisabled : ""
-          }`}
-          onClick={handleUpload}
-          disabled={!newFiles.length || uploading}
-        >
-          {uploading ? "Uploading..." : "Upload"}
-        </button>
+        </div>
         {uploading && (
           <div className={styles.uploadLoader}>
             <img
@@ -182,7 +257,7 @@ function EditRequestAttachments({ requestId }: Props) {
         )}
       </div>
 
-      {/* Table */}
+      <h3 className={styles.attachmentsTitle}>Attachments ({files.length})</h3>
       <div className={styles.content}>
         {loading ? (
           <div className={styles.loaderWrapper}>
