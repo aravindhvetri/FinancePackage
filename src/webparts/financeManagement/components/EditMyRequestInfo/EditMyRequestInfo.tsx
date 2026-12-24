@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-floating-promises */
 import * as React from "react";
 import styles from "./EditMyRequestInfoStyle.module.scss";
 import { useState, useEffect, useMemo } from "react";
@@ -35,6 +36,7 @@ import SideModal from "../SideModal/SideModal";
 import FinanceAction from "../FinanceAction/FinanceAction";
 import AddVendor from "../AddVendor/AddVendor";
 import AddFreelancer from "../AddFreelancer/AddFreelancer";
+import { IFileInfo } from "@pnp/sp/files";
 
 interface EditRequestInfoProps {
   context: any;
@@ -69,7 +71,6 @@ function EditRequestInfo({
   refreshData,
   setIsEditing,
 }: EditRequestInfoProps) {
-  console.log("Selected Row : ", selectedRow);
   const [formData, setFormData] = useState<any | null>(null);
   const [isManager, setIsManager] = React.useState<boolean>(false);
   const [categories, setCategories] = useState<CategoryData[]>([]);
@@ -136,11 +137,11 @@ function EditRequestInfo({
   const vendorCategories = [
     "Vendor Payments",
     "EB bills",
-    "Internet recharges",
+    "Telecommunication and internet Expenses",
     "Rent",
     "PF",
     "ESI",
-    "Profess tax",
+    "Professional tax",
     "GST",
     "TDS",
     "Group health insurance",
@@ -378,7 +379,7 @@ function EditRequestInfo({
     "Employee benefits",
     "Reimbursement",
     "EB bills",
-    "Internet recharges",
+    "Telecommunication and internet Expenses",
     "Rent",
     "Group health insurance",
     "Transfer of funds-miscellaneous",
@@ -392,7 +393,7 @@ function EditRequestInfo({
     "Salary",
     "PF",
     "ESI",
-    "Profess tax",
+    "Professional tax",
     "GST",
     "TDS",
   ];
@@ -401,11 +402,11 @@ function EditRequestInfo({
     !!selectedCategory && visibleCategoriesTwo.includes(selectedCategory.name);
   const visiblePaymentTo = [
     "EB bills",
-    "Internet recharges",
+    "Telecommunication and internet Expenses",
     "Rent",
     "PF",
     "ESI",
-    "Profess tax",
+    "Professional tax",
     "GST",
     "TDS",
     "Vendor Payments",
@@ -423,7 +424,7 @@ function EditRequestInfo({
     "Employee benefits",
     "Reimbursement",
     "EB bills",
-    "Internet recharges",
+    "Telecommunication and internet Expenses",
     "Rent",
     "Group health insurance",
     "TDS",
@@ -448,11 +449,11 @@ function EditRequestInfo({
     "Freelancer Payment",
     "Vendor Payments",
     "EB bills",
-    "Internet recharges",
+    "Telecommunication and internet Expenses",
     "Rent",
     "PF",
     "ESI",
-    "Profess tax",
+    "Professional tax",
     "GST",
     "Group health insurance",
     "Transfer of funds-miscellaneous",
@@ -567,6 +568,14 @@ function EditRequestInfo({
         setSelectedEntity(entityMatch);
       }
     }
+    if (selectedRow.FinanceTeamAction) {
+      const ftActionMatch = ftAction.find(
+        (e) => e.name === selectedRow.FinanceTeamAction,
+      );
+      if (ftActionMatch) {
+        setSelectedFtAction(ftActionMatch);
+      }
+    }
   }, [
     selectedRow,
     categories,
@@ -577,6 +586,7 @@ function EditRequestInfo({
     department,
     entity,
     years,
+    ftAction,
   ]);
 
   useEffect(() => {
@@ -775,21 +785,56 @@ function EditRequestInfo({
       return;
     }
 
+    const category =
+      selectedCategory?.name ??
+      formData?.Category ??
+      selectedRow?.PaymentType;
+    const isSameCategory = category === selectedRow?.PaymentType;
+    const paymentForId =
+      category === "Freelancer Payment"
+        ? (selectedFreelancers?.Id ??
+          (isSameCategory ? selectedRow?.PaymentFor?.Id : null))
+        : null;
+    const vendorNameId = vendorCategories.includes(category || "")
+      ? (selectedPaymentToVendor?.Id ??
+        selectedVendor?.Id ??
+        (isSameCategory ? selectedRow?.VendorName?.Id : null))
+      : null;
+    const requestSubCategoryId = [
+      "Vendor Payments",
+      "Freelancer Payment",
+      "Transfer of funds-miscellaneous",
+      "Labour Welfare Fund",
+    ].includes(category || "")
+      ? null
+      : (selectedSubCategory?.Id ?? null);
+
     const payload = {
-      PaymentType: formData.Category,
+      PaymentType: category,
       Amount: amount,
-      InvoiceNumber: formData.InvoiceNumber,
-      Description: formData.Description,
-      RequestForsubCategoryId: formData.SubCategoryId,
-      SubcategoryDate:
-        formData.Month && formData.Year
-          ? `${formData.Month}/${formData.Year}`
+      InvoiceNotApplicable: checked,
+      InvoiceNumber: invoiceNumber,
+      TypeOfService:
+        category === "Freelancer Payment" || category === "Vendor Payments"
+          ? (selectedTypeOfService?.Name ??
+            (isSameCategory ? selectedRow?.TypeOfService : null))
           : null,
-      Tags: formData.Tags,
-      Department: formData.Department,
-      Entity: formData.Entity,
+      Description: formData?.Description,
+      RequestForsubCategoryId: requestSubCategoryId,
+      SubcategoryDate:
+        formData?.Month && formData?.Year
+          ? `${formData.Month}/${formData.Year}`
+          : formData
+            ? null
+            : undefined,
+      Tags: formData?.Tags,
+      Department: formData?.Department,
+      Entity: formData?.Entity,
       // SpentById: selectedUsers?.[0]?.id || null,
       SpentById: selectedUsers?.[0]?.id || selectedRow?.SpentBy?.Id || null,
+      FinanceTeamAction: formData?.FinanceTeamAction,
+      PaymentForId: paymentForId,
+      VendorNameId: vendorNameId,
     };
 
     try {
@@ -815,6 +860,8 @@ function EditRequestInfo({
       isInitialLoad.current = false;
       return;
     }
+
+    if (selectedCategory?.name === selectedRow?.PaymentType) return;
 
     // ✅ Reset only when user actually changes category
     setSelectedTypeOfService(null);
@@ -1027,13 +1074,10 @@ function EditRequestInfo({
             )}
 
             {isPaymentTo && (
-              <InputField
-                type="dropdown"
-                //label="Payment To"
-                label={
+              <div className={styles.paymentToField}>
+                <label className={styles.paymentToHeader} htmlFor="paymentto">
                   <span className={styles.labelWithIcon}>
                     <span>Payment To</span>
-
                     {mode !== "PROCEED" && (
                       <span className={styles.iconGroup}>
                         {isAddIcon && (
@@ -1043,7 +1087,6 @@ function EditRequestInfo({
                             onClick={handleAddClick}
                           />
                         )}
-
                         {isPaymentToSelected && (
                           <i
                             className="fa-regular fa-eye"
@@ -1054,37 +1097,41 @@ function EditRequestInfo({
                       </span>
                     )}
                   </span>
-                }
-                id="paymentto"
-                value={
-                  selectedCategory?.name === "Freelancer Payment"
-                    ? selectedFreelancers
-                    : selectedPaymentToVendor
-                }
-                onChange={(e) => {
-                  if (selectedCategory?.name === "Freelancer Payment") {
-                    setSelectedFreelancers(e.value);
-                  } else {
-                    setSelectedPaymentToVendor(e.value);
+                </label>
+                <InputField
+                  type="dropdown"
+                  id="paymentto"
+                  value={
+                    selectedCategory?.name === "Freelancer Payment"
+                      ? selectedFreelancers
+                      : selectedPaymentToVendor
                   }
-                }}
-                options={
-                  selectedCategory?.name === "Freelancer Payment"
-                    ? mapToDropdownOptions(freelancers, {
-                        label: (i) => i.FreelancerName, // adjust field name if needed
-                        value: (i) => i,
-                      })
-                    : mapToDropdownOptions(vendors, {
-                        label: (i) => i.VendorName,
-                        value: (i) => i,
-                      })
-                }
-                placeholder="Select"
-                className="w-full"
-                checkmark
-                highlightOnSelect={false}
-                disabled={isFieldDisabled}
-              />
+                  onChange={(e) => {
+                    if (selectedCategory?.name === "Freelancer Payment") {
+                      setSelectedFreelancers(e.value);
+                    } else {
+                      setSelectedPaymentToVendor(e.value);
+                    }
+                  }}
+                  options={
+                    selectedCategory?.name === "Freelancer Payment"
+                      ? mapToDropdownOptions(freelancers, {
+                          label: (i) => i.FreelancerName, // adjust field name if needed
+                          value: (i) => i,
+                        })
+                      : mapToDropdownOptions(vendors, {
+                          label: (i) => i.VendorName,
+                          value: (i) => i,
+                        })
+                  }
+                  placeholder="Select"
+                  className={styles.paymentToDropdown}
+                  inputAreaClassName={styles.paymentToInputArea}
+                  checkmark
+                  highlightOnSelect={false}
+                  disabled={isFieldDisabled}
+                />
+              </div>
             )}
             <InputField
               type="input-text"
@@ -1254,7 +1301,13 @@ function EditRequestInfo({
                 label="Process"
                 id="process"
                 value={selectedFtAction}
-                onChange={(e) => setSelectedFtAction(e.value)}
+                onChange={(e) => {
+                  setSelectedFtAction(e.value);
+                  setFormData((prev: any) => ({
+                    ...prev,
+                    FinanceTeamAction: e.value?.name || "",
+                  }));
+                }}
                 options={mapToDropdownOptions(ftAction, {
                   label: (i) => i.name,
                   value: (i) => i,
@@ -1301,23 +1354,19 @@ function EditRequestInfo({
         </div>
       </div>
       <SideModal
-        //title = {selectedRow.RequestID}
-        title={
-          <div className={styles.financeHeader}>
-            <span className={styles.reqId}>Finance Action</span>
-          </div>
-        }
         visible={showFinancePopup}
         onHide={() => setShowFinancePopup(false)}
         size="sm"
         fixedHeight={false}
         animate
+        compact
       >
         <FinanceAction
           context={context}
           selectedRow={selectedRow}
           action={selectedFtAction?.name || null}
           refreshData={refreshData}
+          onCancel={() => setShowFinancePopup(false)}
           onClose={() => {
             setShowFinancePopup(false);
             onClose(); // 👈 close parent component also
@@ -1350,6 +1399,7 @@ function EditRequestInfo({
             mode={popupMode}
             setVendorMode={() => {}}
             onAddNewVendorClick={() => {}}
+            vendorData={vendors}
           />
         )}
 
@@ -1364,6 +1414,7 @@ function EditRequestInfo({
             mode={popupMode}
             setFreelancerMode={() => {}}
             onAddNewFreelancerClick={() => {}}
+            freelancerData={freelancers}
           />
         )}
       </SideModal>

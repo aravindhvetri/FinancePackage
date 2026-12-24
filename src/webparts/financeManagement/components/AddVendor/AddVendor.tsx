@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-floating-promises */
 import * as React from "react";
 import styles from "./AddVendorStyle.module.scss";
 import { useState, useEffect } from "react";
@@ -15,7 +16,6 @@ import {
   getVendorAttachments,
 } from "../../../../CommonServices/VendorService";
 
-
 interface AddVendorProps {
   context: any;
   fetchVendorsDetails: any;
@@ -24,6 +24,7 @@ interface AddVendorProps {
   mode: "ADD" | "VIEW" | "EDIT";
   selectedVendor: VendorData | null;
   setVendorMode: (mode: "ADD" | "VIEW" | "EDIT") => void;
+  vendorData: VendorData[];
 }
 
 function AddVendor({
@@ -33,6 +34,7 @@ function AddVendor({
   selectedVendor,
   mode,
   setVendorMode,
+  vendorData,
 }: AddVendorProps) {
   const [vendorName, setVendorName] = useState("");
   const [mobileNo, setMobileNo] = useState("");
@@ -66,13 +68,18 @@ function AddVendor({
       setBankAccNamo(selectedVendor.AccountNumber || "");
       setBankIfscCode(selectedVendor.IFSCCode || "");
       setAdditionalDetails(selectedVendor.AdditionalDetails || "");
-      setSelectedTypeOfServices(
-        selectedVendor.TypeOfservice
-          ? { name: selectedVendor.TypeOfservice }
-          : null,
+      // setSelectedTypeOfServices(
+      //   selectedVendor.TypeOfservice
+      //     ? { name: selectedVendor.TypeOfservice }
+      //     : null,
+      // );
+      const selectedType = typeOfServices.find(
+        (item) => item.name === selectedVendor.TypeOfservice,
       );
+
+      setSelectedTypeOfServices(selectedType || null);
     }
-  }, [selectedVendor]);
+  }, [selectedVendor, typeOfServices]);
 
   useEffect(() => {
     const loadTypeOfService = async () => {
@@ -83,7 +90,6 @@ function AddVendor({
         toast.error("Failed to load roles");
       }
     };
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadTypeOfService();
   }, []);
 
@@ -92,8 +98,6 @@ function AddVendor({
       const { data } = await fetchVendors(); // VendorDetails list
       if (data) setVendorList(data);
     };
-
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadVendors();
   }, []);
 
@@ -110,6 +114,75 @@ function AddVendor({
     return `VEN${String(lastNumber + 1).padStart(3, "0")}`;
   };
 
+  const validateBeforeSubmit = (): boolean => {
+    //vendor name
+    if (!vendorName) {
+      toast.warn("Please enter Vendor Name");
+      return false;
+    }
+    if (
+      vendorData.some(
+        (item) =>
+          item.VendorName?.trim().toLowerCase() ===
+            vendorName.trim().toLowerCase() && item.ID !== selectedVendor?.ID,
+      )
+    ) {
+      toast.warn("Vendor Name already exists");
+      return false;
+    }
+    // Mobile Number
+    if (mobileNo && !/^\d{10}$/.test(mobileNo)) {
+      toast.warn("Please enter a valid Mobile Number");
+      return false;
+    }
+    if (
+      vendorData.some(
+        (item) =>
+          item.MobileNumber?.toString() === mobileNo &&
+          item.ID !== selectedVendor?.ID,
+      )
+    ) {
+      toast.warn("Mobile No already exists");
+      return false;
+    }
+    // Email ID
+    if (emailId?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailId.trim())) {
+      toast.warn("Please enter a valid Email ID");
+      return false;
+    }
+
+    if (
+      vendorData.some(
+        (item) =>
+          item.EmailID?.trim().toLowerCase() === emailId.trim().toLowerCase() &&
+          item.ID !== selectedVendor?.ID,
+      )
+    ) {
+      toast.warn("Email ID already exists");
+      return false;
+    }
+
+    // GST Number - mandatory only when GST vendor is checked
+    if (checked) {
+      if (!gstNumber?.trim()) {
+        toast.warn("Please enter GST Number");
+        return false;
+      }
+      if (
+        vendorData.some(
+          (item) =>
+            item.GSTNumber?.trim().toUpperCase() ===
+              gstNumber.trim().toUpperCase() && item.ID !== selectedVendor?.ID,
+        )
+      ) {
+        toast.warn("GST Number already exists");
+        return false;
+      }
+    }
+
+    return true;
+  };
+
   const handleSubmit = async () => {
     if (mode === "VIEW") return;
 
@@ -117,7 +190,8 @@ function AddVendor({
       VendorName: vendorName,
       AccountNumber: bankAccNo,
       IFSCCode: bankIfscCode,
-      MobileNumber: Number(mobileNo),
+      //MobileNumber: Number(mobileNo),
+      MobileNumber: mobileNo ? Number(mobileNo) : null,
       EmailID: emailId,
       AdditionalDetails: additionalDetails,
       GSTVentor: checked,
@@ -131,9 +205,14 @@ function AddVendor({
       let itemId: number | null = null;
 
       if (mode === "EDIT" && selectedVendor) {
-        await updateVendor(selectedVendor.ID, payload);
+        await updateVendor(selectedVendor.ID, payload)
+          .then(() => {
+            toast.success("Vendor updated successfully");
+          })
+          .catch((err) => {
+            toast.error("Failed to update vendor");
+          });
         itemId = selectedVendor.ID;
-        toast.success("Vendor updated successfully");
       } else {
         const res = await addNewVendor({
           ...payload,
@@ -149,7 +228,7 @@ function AddVendor({
         await uploadVendorAttachment(itemId, attachment);
       }
 
-      fetchVendorsDetails();
+      await fetchVendorsDetails();
       onClose();
     } catch (err) {
       toast.error("Failed to save vendor");
@@ -172,8 +251,6 @@ function AddVendor({
         console.error("Error fetching attachments", error);
       }
     };
-
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadAttachments();
   }, [selectedVendor]);
 
@@ -304,6 +381,7 @@ function AddVendor({
               value={gstNumber}
               onChange={(e) => setGstNumber(e.target.value)}
               disabled={isViewMode}
+              labelClassName={styles.categoryLabel}
             />
           )}
 
@@ -436,7 +514,7 @@ function AddVendor({
             )}
 
             {/* ✅ Show selected new file */}
-           {/*} {attachment && (
+            {/*} {attachment && (
               <div className={styles.fileName}>Selected: {attachment.name}</div>
             )}*/}
           </div>
@@ -452,7 +530,10 @@ function AddVendor({
             <Button
               className={styles.submitButton}
               label={mode === "EDIT" ? "Update" : "Submit"}
-              onClick={handleSubmit}
+              onClick={async () => {
+                if (!validateBeforeSubmit()) return;
+                await handleSubmit();
+              }}
             />
           )}
         </div>

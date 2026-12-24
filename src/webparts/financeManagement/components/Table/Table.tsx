@@ -17,6 +17,7 @@ type TableProps<D = any> = {
   expandedRows?: any;
   onRowToggle?: (e: any) => void;
   rowExpansionTemplate?: (rowData: any) => React.ReactNode;
+  className?: string;
 };
 
 function Table({
@@ -31,6 +32,7 @@ function Table({
   expandedRows,
   onRowToggle,
   rowExpansionTemplate,
+  className,
 }: TableProps) {
   return (
     <DataTable
@@ -39,11 +41,13 @@ function Table({
       loading={loading}
       paginator={paginator}
       rows={rows}
+      scrollable
+      scrollHeight="flex"
       expandedRows={expandedRows}
       onRowToggle={onRowToggle}
       rowExpansionTemplate={rowExpansionTemplate}
       // className={styles.dataTable}
-      className={`${styles.dataTable} customDataTable`}
+      className={`${styles.dataTable} customDataTable ${className || ""}`}
       onRowClick={onRowClick}
       //emptyMessage={emptyMessage}
       emptyMessage={

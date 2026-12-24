@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-floating-promises */
 import * as React from "react";
 import { useState, useEffect } from "react";
 import styles from "./FreelancerStyle.module.scss";
@@ -73,7 +74,12 @@ function FreelancerDashboard({
         return (
           item.FreelancerName?.toString().toLowerCase().includes(search) ||
           item.FreelancerID?.toString().includes(search) ||
-          item.EmailID?.toString().toLowerCase().includes(search)
+          item.EmailID?.toString().toLowerCase().includes(search) ||
+          item.GSTNumber?.toString().toLowerCase().includes(search) ||
+          item.MobileNumberf?.toString().includes(search) ||
+          item.BankName?.toString().toLowerCase().includes(search) ||
+          item.AccountNumber?.toString().includes(search) ||
+          item.IFSCCode?.toString().toLowerCase().includes(search)
         );
       });
     }
@@ -95,9 +101,6 @@ function FreelancerDashboard({
     setFreelancerDataLoading(true);
     try {
       const { data } = await fetchFreelancers();
-
-      console.log(data);
-
       if (data) {
         const filtered = data.filter((item) => item.IsDeleted !== true);
         setFreelancerData(filtered);
@@ -112,7 +115,6 @@ function FreelancerDashboard({
   };
 
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
     fetchFreelancersDetails();
   }, []);
 
@@ -191,9 +193,15 @@ function FreelancerDashboard({
     );
   };
 
-  const ellipsisTemplate = (value?: string, maxWidth: string = "120px") => (
+  const ellipsisTemplate = (
+    value?: string,
+    maxWidth: string = "120px",
+    cellClassName?: string,
+  ) => (
     <span
-      className={styles.ellipsisCell}
+      className={`${styles.ellipsisCell}${
+        cellClassName ? ` ${cellClassName}` : ""
+      }`}
       style={{ maxWidth }}
       title={value || ""}
     >
@@ -201,163 +209,215 @@ function FreelancerDashboard({
     </span>
   );
 
-  console.log("freelancerData",filteredFreelancerData)
-
   return (
     <div className={styles.container}>
-      <div className={styles.headerRow}>
-        <div className={styles.actions}>
-          <button
-            className={styles.headerBtn}
-            onClick={onAddNewFreelancerClick}
-          >
-            Add Freelancer
-          </button>
+      <section className={styles.freelancerHeader}>
+        <h1 className={styles.pageTitle}>Freelancer</h1>
+        <button
+          type="button"
+          className={styles.addFreelancerButton}
+          onClick={onAddNewFreelancerClick}
+        >
+          <i className="fa-solid fa-plus" />
+          <span>Add Freelancer</span>
+        </button>
+      </section>
 
-          <button
-            className={styles.headerBtn}
-            onClick={() => {
-              setSelectedTypeOfService("All");
-              setSelectedActiceFreelancer("Active");
-              setSearchText("");
+      <section className={styles.freelancerPanel}>
+        <div className={styles.filterRow}>
+          <div className={styles.filterGroup}>
+            <InputField
+              type="dropdown"
+              label=""
+              id="typeOfService"
+              value={selectedTypeOfService}
+              onChange={(e) => setSelectedTypeOfService(e.value)}
+              options={typeOfServiceOptions}
+              //placeholder="Select Type"
+              className={styles.filterDropdownFreelancer}
+            />
 
-              // eslint-disable-next-line @typescript-eslint/no-floating-promises
-              fetchFreelancersDetails();
-            }}
-          >
-            {" "}
-            <i className="fa-solid fa-arrow-rotate-right" />
-          </button>
-        </div>
-      </div>
-      <div className={styles.filterRow}>
-        <InputField
-          type="dropdown"
-          label=""
-          id="typeOfService"
-          value={selectedTypeOfService}
-          onChange={(e) => setSelectedTypeOfService(e.value)}
-          options={typeOfServiceOptions}
-          //placeholder="Select Type"
-          className={styles.filterDropdownVendor}
-        />
-
-        <InputField
-          type="dropdown"
-          label=""
-          id="status"
-          value={selectedActiceFreelancer}
-          onChange={(e) => setSelectedActiceFreelancer(e.value)}
-          options={[
-            { label: "Active", value: "Active" },
-            { label: "Inactive", value: "Inactive" },
-          ]}
-          //placeholder="Select Type"
-          className={styles.filterDropdownVendor}
-        />
-
-        <div className={styles.searchBox}>
-          <input
-            type="text"
-            placeholder="Search..."
-            className={styles.searchInput}
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-          />
-          <i className="fa-solid fa-magnifying-glass" />
-        </div>
-      </div>
-
-      <div className={styles.content}>
-        {freelancerDataLoading ? (
-          <div className={styles.loaderWrapper}>
-            <img
-              src={loaderLogo}
-              alt="Loading..."
-              className={styles.loaderImage}
+            <InputField
+              type="dropdown"
+              label=""
+              id="status"
+              value={selectedActiceFreelancer}
+              onChange={(e) => setSelectedActiceFreelancer(e.value)}
+              options={[
+                { label: "Active", value: "Active" },
+                { label: "Inactive", value: "Inactive" },
+              ]}
+              className={styles.filterDropdownFreelancer}
             />
           </div>
-        ) : (
-          <Table
-            value={filteredFreelancerData}
-            dataKey={"Id"}
-            loading={freelancerDataLoading}
-            paginator
-            rows={10}
-            emptyMessage="No data available"
-            onRowClick={(e) => {
-              setSelectedFreelancer(e.data as FreelancerData);
-              setFreelancerMode("VIEW");
-              setShowFreelancerModal(true);
-            }}
-            columns={[
-              {
-                field: "FreelancerID",
-                header: "Freelancer Id",
-                body: (rowData) => ellipsisTemplate(rowData.FreelancerID),
-              },
-              {
-                field: "FreelancerName",
-                header: "Freelancer Name",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.FreelancerName, "120px"),
-              },
-              {
-                field: "TypeOfservice",
-                header: "Types of Service",
-                body: (rowData) => ellipsisTemplate(rowData.TypeOfservice),
-              },
-              {
-                field: "ActiveStatus",
-                header: "Active Status",
-                body: (rowData) => rowActiveStatus(rowData),
-              },
-              {
-                field: "GSTNumber",
-                header: "GST freelancer",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.GSTNumber || "-", "100px"),
-              },
-              {
-                field: "MobileNumberf",
-                header: "Mobile No",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.MobileNumberf || "-"),
-              },
-              {
-                field: "EmailID",
-                header: "Email Id",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.EmailID || "-", "100px"),
-              },
-              {
-                field: "BankName",
-                header: "Bank Name",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.BankName || "-", "100px"),
-              },
 
-              {
-                field: "AccountNumber",
-                header: "Account Number",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.AccountNumber || "-", "100px"),
-              },
-              {
-                field: "IFSCCode",
-                header: "IFSC Code",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.IFSCCode || "-", "100px"),
-              },
-              {
-                field: "Actions",
-                header: "Actions",
-                body: (rowData) => rowActions(rowData),
-              },
-            ]}
-          />
-        )}
-      </div>
+          <div className={styles.filterActions}>
+            <div className={styles.searchBox}>
+              <input
+                type="text"
+                placeholder="Search..."
+                className={styles.searchInput}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+              />
+              <i className="fa-solid fa-magnifying-glass" />
+            </div>
+            <button
+              type="button"
+              className={styles.filterResetBtn}
+              onClick={() => {
+                setSelectedTypeOfService("All");
+                setSelectedActiceFreelancer("Active");
+                setSearchText("");
+                fetchFreelancersDetails();
+              }}
+              aria-label="Reset filters and refresh freelancers"
+            >
+              <i className="fa-solid fa-arrow-rotate-right" />
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.content}>
+          {freelancerDataLoading ? (
+            <div className={styles.loaderWrapper}>
+              <img
+                src={loaderLogo}
+                alt="Loading..."
+                className={styles.loaderImage}
+              />
+            </div>
+          ) : (
+            <Table
+              value={filteredFreelancerData}
+              dataKey={"Id"}
+              loading={freelancerDataLoading}
+              paginator
+              rows={10}
+              emptyMessage="No data available"
+              onRowClick={(e) => {
+                setSelectedFreelancer(e.data as FreelancerData);
+                setFreelancerMode("VIEW");
+                setShowFreelancerModal(true);
+              }}
+              columns={[
+                {
+                  field: "FreelancerID",
+                  header: "Freelancer Id",
+                  style: { minWidth: "105px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.FreelancerID,
+                      "100px",
+                      styles.primaryCell,
+                    ),
+                },
+                {
+                  field: "FreelancerName",
+                  header: "Freelancer Name",
+                  style: { minWidth: "160px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.FreelancerName,
+                      "140px",
+                      styles.primaryCell,
+                    ),
+                },
+                {
+                  field: "TypeOfservice",
+                  header: "Types of Service",
+                  style: { minWidth: "140px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.TypeOfservice,
+                      "120px",
+                      styles.secondaryCell,
+                    ),
+                },
+                {
+                  field: "ActiveStatus",
+                  header: "Active Status",
+                  style: { minWidth: "120px" },
+                  body: (rowData) => rowActiveStatus(rowData),
+                },
+                {
+                  field: "GSTNumber",
+                  header: "GST freelancer",
+                  style: { minWidth: "120px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.GSTNumber || "-",
+                      "100px",
+                      styles.secondaryCell,
+                    ),
+                },
+                {
+                  field: "MobileNumberf",
+                  header: "Mobile No",
+                  style: { minWidth: "130px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.MobileNumberf || "-",
+                      "110px",
+                      styles.secondaryCell,
+                    ),
+                },
+                {
+                  field: "EmailID",
+                  header: "Email Id",
+                  style: { minWidth: "180px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.EmailID || "-",
+                      "160px",
+                      styles.secondaryCell,
+                    ),
+                },
+                {
+                  field: "BankName",
+                  header: "Bank Name",
+                  style: { minWidth: "140px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.BankName || "-",
+                      "120px",
+                      styles.secondaryCell,
+                    ),
+                },
+
+                {
+                  field: "AccountNumber",
+                  header: "Account Number",
+                  style: { minWidth: "150px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.AccountNumber || "-",
+                      "130px",
+                      styles.secondaryCell,
+                    ),
+                },
+                {
+                  field: "IFSCCode",
+                  header: "IFSC Code",
+                  style: { minWidth: "100px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.IFSCCode || "-",
+                      "85px",
+                      styles.secondaryCell,
+                    ),
+                },
+                {
+                  field: "Actions",
+                  header: "Actions",
+                  style: { minWidth: "90px" },
+                  body: (rowData) => rowActions(rowData),
+                },
+              ]}
+            />
+          )}
+        </div>
+      </section>
       <SideModal
         title={
           freelancerMode === "VIEW"
@@ -379,6 +439,7 @@ function FreelancerDashboard({
           fetchFreelancersDetails={fetchFreelancersDetails}
           selectedFreelancer={selectedFreelancer}
           setFreelancerMode={setFreelancerMode}
+          freelancerData={freelancerData}
         />
       </SideModal>
     </div>

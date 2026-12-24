@@ -40,7 +40,7 @@ function EditRequestPayment({
   }).format(value);
 };
 
-const formatDateMMDDYY = (date?: string | Date) => {
+const formatDateDDMMYY = (date?: string | Date) => {
   if (!date) return "-";
 
   const d = new Date(date);
@@ -49,7 +49,7 @@ const formatDateMMDDYY = (date?: string | Date) => {
   const dd = String(d.getDate()).padStart(2, "0");
   const yy = String(d.getFullYear()).slice(-2);
 
-  return `${mm}/${dd}/${yy}`;
+  return `${dd}/${mm}/${yy}`;
 };
 
 const formatCGST = (cgst?: number, isGST?: boolean) => {
@@ -120,7 +120,7 @@ const formatCGST = (cgst?: number, isGST?: boolean) => {
           rows={paymentGallery?.length || 0}
           emptyMessage="No data available"
           columns={[
-            { field: "Date", header: "Date", body: (rowData: any) => formatDateMMDDYY(rowData.Date), },
+            { field: "Date", header: "Date", body: (rowData: any) => formatDateDDMMYY(rowData.Date), },
             { field: "Amount", header: "Amount" },
             { field: "Reference", header: "Reference" },
             { field: "Account", header: "Account" },

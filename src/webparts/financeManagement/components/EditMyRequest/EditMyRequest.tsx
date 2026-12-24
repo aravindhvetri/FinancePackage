@@ -204,10 +204,6 @@ function EditMyRequest({
               header: "Name",
             },
             {
-              field: "Name",
-              header: "Name",
-            },
-            {
               field: "Position",
               header: "Position",
             },

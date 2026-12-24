@@ -36,6 +36,8 @@ function CompletedPaymentDashboard({
   >([]);
   const [expandedRows, setExpandedRows] = useState<any>(null);
 
+  console.log("Merged data: ", mergedData);
+
   const monthOptions = [
     { label: "January", value: 1 },
     { label: "February", value: 2 },
@@ -53,16 +55,18 @@ function CompletedPaymentDashboard({
 
   const fetchCompletedMonthlyDashboard = async () => {
     setLoading(true);
+
     try {
-      // 1Fetch both lists
+      // 1. Fetch both SharePoint lists
       const paymentRes = await fetchPaymentRequests();
       const requestPayRes = await fetchRequestPayment();
 
       const paymentRequests = paymentRes.data || [];
       const requestPayments = requestPayRes.data || [];
+
       setRequestPaymentData(requestPayments);
 
-      // Filter PaymentRequestDetails (current month + completed)
+      // 2. Filter completed requests for selected month and year
       const completedRequests = paymentRequests.filter(
         (pr) =>
           pr.PaymentCompletedMonth === selectedMonth &&
@@ -71,7 +75,7 @@ function CompletedPaymentDashboard({
             (pr.PaymentProcess as any)?.Value === "Completed"),
       );
 
-      // Build lookup maps
+      // 3. Create lookup map for completed requests
       const paymentRequestMap = new Map(
         completedRequests.map((pr) => [pr.Id, pr]),
       );
@@ -80,11 +84,12 @@ function CompletedPaymentDashboard({
         requestPayments.map((rp) => [rp.Id, rp]),
       );
 
-      //  Filter parent RequestPaymentDetails
+      // 4. Filter parent RequestPaymentDetails
       const parentPayments = requestPayments.filter((rp) =>
         paymentRequestMap.has(rp.RequestID),
       );
 
+      // 5. Merge both lists
       const merged = parentPayments
         .map((parent) => {
           const children = requestPayments.filter(
@@ -92,6 +97,7 @@ function CompletedPaymentDashboard({
           );
 
           const pr = paymentRequestMap.get(parent.RequestID);
+
           if (!pr) return null;
 
           let paymentTo = "N/A";
@@ -118,14 +124,31 @@ function CompletedPaymentDashboard({
             paymentTo = pr.PaymentFor?.FreelancerName || "-";
           }
 
+          // Calculate total paid amount
           const totalPaid = children.reduce(
             (sum, c) => sum + Number(c.Amount || 0),
             0,
           );
 
+          // Calculate GST and taxable amount
+          const cgst = Number(parent.CGSTAmount || 0);
+          const sgst = Number(parent.SGST || 0);
+          const igst = Number(parent.IGSTAmount || 0);
+
+          const invoiceAmount = Number(pr.FinalApprovedAmount || 0);
+
+          const totalGST = cgst + sgst + igst;
+
+          const taxableAmount = invoiceAmount - totalGST;
+
           return {
             Id: parent.Id,
-            date:
+
+            // Request date
+            date: pr.Date ? new Date(pr.Date).toLocaleDateString("en-GB") : "",
+
+            // Paid date
+            paidDate:
               children.length === 1
                 ? children[0].Date
                   ? new Date(children[0].Date).toLocaleDateString("en-GB")
@@ -135,6 +158,8 @@ function CompletedPaymentDashboard({
                     ? new Date(parent.Date).toLocaleDateString("en-GB")
                     : ""
                   : "-",
+
+            // Account
             accountType:
               children.length === 1
                 ? children[0].Account || "-"
@@ -144,25 +169,38 @@ function CompletedPaymentDashboard({
 
             requestID: pr.RequestID,
             reqId: parent.RequestID,
+
             paymentType,
             paymentTo,
-            personName: pr.PersonName?.Title,
-            personEmail: pr.PersonName?.EMail,
+
+            personName: pr.PersonName?.Title || "-",
+            personEmail: pr.PersonName?.EMail || "-",
+
+            requestedBy: pr.Author?.Title || "-",
+
             month: pr.PaymentCompletedMonth,
             year: pr.PaymentCompletedYear,
-            FinalApprovedAmount: pr.FinalApprovedAmount,
-            cgst: Number(parent.CGSTAmount || 0),
-            sgst: Number(parent.SGST || 0),
-            igst: Number(parent.IGSTAmount || 0),
-             tds: Number(parent.TDS || 0),
+
+            FinalApprovedAmount: invoiceAmount,
+            invoiceAmount,
+            taxableAmount,
+
+            cgst,
+            sgst,
+            igst,
+
+            tds: Number(parent.TDS || 0),
+            otherDeductions: Number(parent.OtherDeductions || 0),
             totalPaid,
+
+            // Child payment details
             children:
               children.length > 0
                 ? children.map((child) => ({
                     date: child.Date
                       ? new Date(child.Date).toLocaleDateString("en-GB")
                       : "",
-                    amount: Number(child.Amount),
+                    amount: Number(child.Amount || 0),
                     accountType: child.Account,
                     reference: child.Reference,
                     remarks: child.Remarks,
@@ -182,37 +220,83 @@ function CompletedPaymentDashboard({
         })
         .filter((item): item is NonNullable<typeof item> => item !== null);
 
+      // 6. Apply search filter
       let finalData = merged;
-      if (searchText) {
-        const search = searchText.toLowerCase();
+
+      if (searchText.trim()) {
+        const search = searchText.toLowerCase().replace(/[₹,\s]/g, "");
+
+        // Normalize values before comparing
+        const normalize = (value: any): string => {
+          return String(value ?? "")
+            .toLowerCase()
+            .replace(/[₹,\s]/g, "");
+        };
+
+        // Match text and numeric values
+        const matchesSearch = (value: any): boolean => {
+          if (value === null || value === undefined) {
+            return false;
+          }
+
+          const normalizedValue = normalize(value);
+
+          if (normalizedValue.includes(search)) {
+            return true;
+          }
+
+          // Also match amounts when one has decimal places
+          const searchNumber = Number(search);
+          const valueNumber = Number(normalizedValue);
+
+          if (search !== "" && !isNaN(searchNumber) && !isNaN(valueNumber)) {
+            return searchNumber === valueNumber;
+          }
+
+          return false;
+        };
 
         finalData = merged.filter((item) => {
+          // Search child payment details
           const childMatch =
             item.children?.some((child: any) => {
-              const date = child.date
-                ? new Date(child.date).toLocaleDateString("en-GB")
-                : "";
-
               return (
-                (child.amount || "").toString().includes(search) ||
-                (child.accountType || "").toLowerCase().includes(search) ||
-                (child.reference || "").toLowerCase().includes(search) ||
-                (child.remarks || "").toLowerCase().includes(search) ||
-                date.toLowerCase().includes(search)
+                matchesSearch(child.date) ||
+                matchesSearch(child.amount) ||
+                matchesSearch(child.accountType) ||
+                matchesSearch(child.reference) ||
+                matchesSearch(child.remarks)
               );
             }) ?? false;
 
           return (
-            (item.paymentTo || "").toLowerCase().includes(search) ||
-            (item.personName || "").toLowerCase().includes(search) ||
-            (item.paymentType || "").toLowerCase().includes(search) ||
-            (item.requestID || "").toString().includes(search) ||
-            (item.totalPaid || "").toString().includes(search) ||
+            // Main table columns
+            matchesSearch(item.requestID) ||
+            matchesSearch(item.reqId) ||
+            matchesSearch(item.date) ||
+            matchesSearch(item.paymentTo) ||
+            matchesSearch(item.taxableAmount) ||
+            matchesSearch(item.cgst) ||
+            matchesSearch(item.sgst) ||
+            matchesSearch(item.igst) ||
+            matchesSearch(item.invoiceAmount) ||
+            matchesSearch(item.tds) ||
+            matchesSearch(item.otherDeductions) ||
+            matchesSearch(item.totalPaid) ||
+            matchesSearch(item.accountType) ||
+            matchesSearch(item.paidDate) ||
+            matchesSearch(item.requestedBy) ||
+            // Additional searchable fields
+            matchesSearch(item.paymentType) ||
+            matchesSearch(item.personName) ||
+            matchesSearch(item.personEmail) ||
+            // Child payment details
             childMatch
           );
         });
       }
 
+      // 7. Update table data
       setMergedData(finalData);
     } catch (error) {
       console.error("Error loading monthly completed dashboard", error);
@@ -270,14 +354,24 @@ function CompletedPaymentDashboard({
     const record = requestPaymentData.find(
       (item) => item.Id === rowData.Id, //item.RequestID === rowData.Id,
     );
-
     if (!record) {
-      return <span>{formatCurrency(0)}</span>;
+      return <span>-</span>;
     }
+    const tds = Number(record.TDS);
+    return <span>{tds ? formatCurrency(tds) : "-"}</span>;
+  }
 
-    const tds = Number(record.TDS || 0);
-
-    return <span>{formatCurrency(tds)}</span>;
+  function rowOtherDeductions(rowData: PaymentRequestData) {
+    const record = requestPaymentData.find(
+      (item) => item.Id === rowData.Id, //item.RequestID === rowData.Id,
+    );
+    if (!record) {
+      return <span>-</span>;
+    }
+    const otherDeductions = record.OtherDeductions;
+    return (
+      <span>{otherDeductions ? formatCurrency(otherDeductions) : "-"}</span>
+    );
   }
 
   const exportToExcel = () => {
@@ -298,6 +392,7 @@ function CompletedPaymentDashboard({
         IGST: formatCurrency(row.igst),
         "Invoice Amount": formatCurrency(row.FinalApprovedAmount),
         TDS: formatCurrency(row.tds),
+        "Other Deductions": formatCurrency(row.otherDeductions),
         "Paid Amount": formatCurrency(row.totalPaid),
         Account: isPartialPayment ? "-" : row.accountType || "-",
         "Paid Date": isPartialPayment ? "-" : row.date || "-",
@@ -318,6 +413,7 @@ function CompletedPaymentDashboard({
             IGST: "",
             "Invoice Amount": "",
             TDS: "",
+            "Other Deductions": "",
             "Paid Amount": formatCurrency(child.amount),
             Account: child.accountType,
             "Paid Date": child.date,
@@ -342,6 +438,7 @@ function CompletedPaymentDashboard({
       { wch: 10 },
       { wch: 18 },
       { wch: 8 },
+      { wch: 8 },
       { wch: 15 },
       { wch: 15 },
       { wch: 15 },
@@ -362,6 +459,16 @@ function CompletedPaymentDashboard({
     });
 
     FileSaver.saveAs(blob, "CompletedPayments.xlsx");
+  };
+
+  const handleRefresh = async () => {
+    // Reset filters to default values
+    setSelectedMonth(today.getMonth() + 1);
+    setSelectedYear(today.getFullYear());
+    setSearchText("");
+
+    // Collapse all expanded rows
+    setExpandedRows(null);
   };
 
   useEffect(() => {
@@ -407,7 +514,7 @@ function CompletedPaymentDashboard({
       <div
         style={{
           padding: "12px 20px",
-          background: "#f4fbfc",//"#f8fafc",
+          background: "#f4fbfc", //"#f8fafc",
           borderLeft: "4px solid #22c55e",
         }}
       >
@@ -416,34 +523,39 @@ function CompletedPaymentDashboard({
             key={index}
             style={{
               display: "grid",
-              gridTemplateColumns: "140px 160px 200px 200px auto",
+              gridTemplateColumns: "140px 160px 300px 300px auto",
               padding: "8px 0",
               borderBottom:
                 index !== rowData.children.length - 1
                   ? "1px solid #e5e7eb"
                   : "none",
               fontSize: "13px",
-              color: "#505050"
+              color: "#505050",
             }}
           >
             <div>
-              <strong className={styles.nestedLbl}>Date :</strong> {child.date || "-"}
+              <strong className={styles.nestedLbl}>Date :</strong>{" "}
+              {child.date || "-"}
             </div>
 
             <div>
-              <strong className={styles.nestedLbl}>Paid :</strong> {formatCurrency(child.amount)}
+              <strong className={styles.nestedLbl}>Paid :</strong>{" "}
+              {formatCurrency(child.amount)}
             </div>
 
             <div>
-              <strong className={styles.nestedLbl}>Account :</strong> {child.accountType || "-"}
+              <strong className={styles.nestedLbl}>Account :</strong>{" "}
+              {child.accountType || "-"}
             </div>
 
             <div>
-              <strong className={styles.nestedLbl}>Reference :</strong> {child.reference || "-"}
+              <strong className={styles.nestedLbl}>Reference :</strong>{" "}
+              {child.reference || "-"}
             </div>
 
             <div>
-              <strong className={styles.nestedLbl}>Remarks :</strong> {child.remarks || "-"}
+              <strong className={styles.nestedLbl}>Remarks :</strong>{" "}
+              {child.remarks || "-"}
             </div>
           </div>
         ))}
@@ -499,164 +611,200 @@ function CompletedPaymentDashboard({
   }
   return (
     <div className={styles.container}>
-      <div className={styles.headerRow}>
-        <div className={styles.actions}>
-          {/*<button className={styles.headerBtn}>Add Freelancer</button>*/}
-          {mergedData.length > 0 && (
-            <button className={styles.headerBtn} onClick={exportToExcel}>
-              Export Excel
-            </button>
-          )}
+      <section className={styles.paymentHeader}>
+        <h1 className={styles.pageTitle}>Payment History</h1>
+        {mergedData.length > 0 && (
           <button
-            className={styles.headerBtn}
-            onClick={fetchCompletedMonthlyDashboard}
+            type="button"
+            className={styles.exportButton}
+            onClick={exportToExcel}
           >
-            {" "}
-            <i className="fa-solid fa-arrow-rotate-right" />
+            <i className="fa-solid fa-file-excel" />
+            <span>Export Excel</span>
           </button>
-        </div>
-      </div>
-      <div className={styles.filterRow}>
-        <InputField
-          type="dropdown"
-          id="monthFilter"
-          value={selectedMonth}
-          onChange={(e) => setSelectedMonth(Number(e.target.value))}
-          options={monthOptions}
-          placeholder="All Months"
-          className={styles.filterDropdownOptions}
-        />
+        )}
+      </section>
 
-        <InputField
-          type="dropdown"
-          id="yearFilter"
-          value={selectedYear}
-          onChange={(e) => setSelectedYear(Number(e.target.value))}
-          options={[
-            ...Array.from(
-              { length: today.getFullYear() - 2023 + 1 },
-              (_, i) => ({
-                label: String(2023 + i),
-                value: 2023 + i,
-              }),
-            ),
-          ]}
-          //placeholder="All Years"
-          className={styles.filterDropdownOptions}
-        />
-
-        <div className={styles.searchBox}>
-          <input
-            type="text"
-            placeholder="Search..."
-            className={styles.searchInput}
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-          />
-          <i className="fa-solid fa-magnifying-glass" />
-        </div>
-      </div>
-
-      <div className={styles.content}>
-        {loading ? (
-          <div className={styles.loaderWrapper}>
-            <img
-              src={loaderLogo}
-              alt="Loading..."
-              className={styles.loaderImage}
+      <section className={styles.paymentPanel}>
+        <div className={styles.filterRow}>
+          <div className={styles.filterActions}>
+            <InputField
+              type="dropdown"
+              id="monthFilter"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(Number(e.target.value))}
+              options={monthOptions}
+              placeholder="All Months"
+              className={styles.filterDropdownOptions}
             />
+
+            <InputField
+              type="dropdown"
+              id="yearFilter"
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              options={[
+                ...Array.from(
+                  { length: today.getFullYear() - 2023 + 1 },
+                  (_, i) => ({
+                    label: String(2023 + i),
+                    value: 2023 + i,
+                  }),
+                ),
+              ]}
+              //placeholder="All Years"
+              className={styles.filterDropdownOptions}
+            />
+
+            <div className={styles.searchBox}>
+              <input
+                type="text"
+                placeholder="Search..."
+                className={styles.searchInput}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+              />
+              <i className="fa-solid fa-magnifying-glass" />
+            </div>
+
+            <button
+              type="button"
+              className={styles.refreshButton}
+              onClick={handleRefresh}
+              aria-label="Refresh payment history"
+            >
+              <i className="fa-solid fa-arrow-rotate-right" />
+            </button>
           </div>
-        ) : (
-          <Table
-            value={mergedData}
-            expandedRows={expandedRows}
-            onRowToggle={(e) => setExpandedRows(e.data)}
-            rowExpansionTemplate={rowExpansionTemplate}
-            dataKey="Id"
-            //dataKey={"reqId"}
-            loading={loading}
-            paginator
-            rows={10}
-            emptyMessage="No data available for this month"
-            columns={[
-              {
-                expander: (rowData) => rowData.children?.length > 1,
-                style: { width: "3rem" },
-              },
-              { field: "requestID", header: "Request Idddd" },
-              //{ field: "date", header: "Date" },
-              {
-                header: "Date",
-                body: (rowData) =>
-                  rowData.children?.length === 1
-                    ? rowData.date || "-"
-                    : rowData.children?.length === 0
+        </div>
+
+        <div className={styles.content}>
+          {loading ? (
+            <div className={styles.loaderWrapper}>
+              <img
+                src={loaderLogo}
+                alt="Loading..."
+                className={styles.loaderImage}
+              />
+            </div>
+          ) : (
+            <Table
+              value={mergedData}
+              className={styles.completedPaymentTable}
+              expandedRows={expandedRows}
+              onRowToggle={(e) => {
+                setExpandedRows(e.data);
+                console.log("Expanded row data: ", e.data);
+              }}
+              rowExpansionTemplate={rowExpansionTemplate}
+              dataKey="Id"
+              //dataKey={"reqId"}
+              loading={loading}
+              paginator
+              rows={10}
+              emptyMessage="No data available for this month"
+              columns={[
+                {
+                  expander: (rowData) => rowData.children?.length > 1,
+                  style: { width: "48px", minWidth: "48px" },
+                },
+                {
+                  field: "requestID",
+                  header: "Request Id",
+                  style: { minWidth: "125px" },
+                },
+                {
+                  header: "Date",
+                  body: (rowData) =>
+                    rowData.children?.length === 1
                       ? rowData.date || "-"
-                      : "-",
-              },
-              { field: "paymentTo", header: "Payment To" },
-              {
-                header: "Taxable Amount",
-                body: (rowData) => rowTaxableAmount(rowData),
-              },
-              /*{
+                      : rowData.children?.length === 0
+                        ? rowData.date || "-"
+                        : "-",
+                  style: { minWidth: "110px" },
+                },
+                {
+                  field: "paymentTo",
+                  header: "Payment To",
+                  style: { minWidth: "180px" },
+                },
+                {
+                  header: "Taxable Amount",
+                  body: (rowData) => rowTaxableAmount(rowData),
+                  style: { minWidth: "150px" },
+                },
+                /*{
               header: "GST",
               body: (rowData) => rowGSTAmount(rowData),
             },*/
-              {
-                header: "CGST",
-                body: (rowData) =>
-                  rowData.cgst ? formatCurrency(rowData.cgst) : "-",
-              },
-              {
-                header: "SGST",
-                body: (rowData) =>
-                  rowData.sgst ? formatCurrency(rowData.sgst) : "-",
-              },
-              {
-                header: "IGST",
-                body: (rowData) =>
-                  rowData.igst ? formatCurrency(rowData.igst) : "-",
-              },
-              {
-                field: "FinalApprovedAmount",
-                header: "Invoice Amount",
-                body: (rowData) => rowApprovedAmount(rowData),
-              },
-              {
-                header: "TDS",
-                body: (rowData) => rowTDSAmount(rowData),
-              },
-
-              {
-                header: "Paid Amount",
-                body: (rowData) => formatCurrency(rowData.totalPaid),
-              },
-              {
-                //field: "accountType",
-                header: "Account",
-                body: (rowData) => rowData.accountType || "-",
-              },
-              {
-                //field: "date",
-                header: "Paid Date",
-                //body: (rowData) => rowData.date || "-",
-                body: (rowData) =>
-                  rowData.children?.length === 1
-                    ? rowData.date || "-"
-                    : rowData.children?.length === 0
+                {
+                  header: "CGST",
+                  body: (rowData) =>
+                    rowData.cgst ? formatCurrency(rowData.cgst) : "-",
+                  style: { minWidth: "100px" },
+                },
+                {
+                  header: "SGST",
+                  body: (rowData) =>
+                    rowData.sgst ? formatCurrency(rowData.sgst) : "-",
+                  style: { minWidth: "100px" },
+                },
+                {
+                  header: "IGST",
+                  body: (rowData) =>
+                    rowData.igst ? formatCurrency(rowData.igst) : "-",
+                  style: { minWidth: "100px" },
+                },
+                {
+                  field: "FinalApprovedAmount",
+                  header: "Invoice Amount",
+                  body: (rowData) => rowApprovedAmount(rowData),
+                  style: { minWidth: "160px" },
+                },
+                {
+                  header: "TDS",
+                  body: (rowData) => rowTDSAmount(rowData),
+                  style: { minWidth: "100px" },
+                },
+                {
+                  header: "Other Deductions",
+                  body: (rowData) => rowOtherDeductions(rowData),
+                  style: { minWidth: "150px" },
+                },
+                {
+                  header: "Paid Amount",
+                  body: (rowData) => formatCurrency(rowData.totalPaid),
+                  style: { minWidth: "150px" },
+                },
+                {
+                  //field: "accountType",
+                  header: "Account",
+                  body: (rowData) => rowData.accountType || "-",
+                  style: { minWidth: "180px" },
+                },
+                {
+                  //field: "date",
+                  header: "Paid Date",
+                  //body: (rowData) => rowData.date || "-",
+                  body: (rowData) =>
+                    rowData.children?.length === 1
                       ? rowData.date || "-"
-                      : "-",
-              },
-              //{ field: "personName", header: "Requested By" },
-              {
-                header: "Requested By",
-                body: (rowData) => rowRequestedBy(rowData),
-              },
-            ]}
-          />
-        )}
-      </div>
+                      : rowData.children?.length === 0
+                        ? rowData.date || "-"
+                        : "-",
+                  style: { minWidth: "120px" },
+                },
+                //{ field: "personName", header: "Requested By" },
+                {
+                  header: "Requested By",
+                  body: (rowData) => rowRequestedBy(rowData),
+                  style: { minWidth: "180px" },
+                },
+              ]}
+            />
+          )}
+        </div>
+      </section>
     </div>
   );
 }

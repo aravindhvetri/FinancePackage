@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import styles from "./DashboardStyle.module.scss";
 import {
   PaymentRequestData,
@@ -33,15 +33,24 @@ const tabs = [
   { id: 1, label: "All Request" },
   { id: 2, label: "Scheduled Request" },
   { id: 3, label: "Completed Payment" },
-  { id: 4, label: "My Request" },
+  { id: 4, label: "Pending Approval" },
+  { id: 5, label: "My Request" },
 ];
 
 interface DashboardProps {
   context: any;
+  openNewRequest: boolean;
+  onNewRequestOpened: () => void;
+  onNewRequestClick: () => void;
 }
 //const Dashboard = (props: any) => {
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-function Dashboard({ context }: DashboardProps) {
+function Dashboard({
+  context,
+  openNewRequest,
+  onNewRequestOpened,
+  onNewRequestClick,
+}: DashboardProps) {
   const [activeTab, setActiveTab] = useState<number>(0);
   const [checked, setChecked] = useState(false);
   const [allPaymentRequests, setAllPaymentRequests] = useState<
@@ -74,17 +83,25 @@ function Dashboard({ context }: DashboardProps) {
   const [requestedByOptions, setRequestedByOptions] = useState<
     { Value: string; Mail: string }[]
   >([]);
-  const [selectedRequestedBy, setSelectedRequestedBy] = useState<string>("");
-  const [selectedInvoice, setSelectedInvoice] = useState<string>("All");
+  const [selectedRequestedBy, setSelectedRequestedBy] = useState<string | null>(
+    null,
+  );
+  // const [selectedInvoice, setSelectedInvoice] = useState<string | null>(null);
   const [searchText, setSearchText] = useState<string>("");
   const [showFlaggedOnly, setShowFlaggedOnly] = useState<boolean>(false);
-  const [showCategoryModal, setShowCategoryModal] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState("");
-  const [newSubCategoryName, setNewSubCategoryName] = useState("");
+  // const [showCategoryModal, setShowCategoryModal] = useState(false);
+  // const [newCategoryName, setNewCategoryName] = useState("");
+  // const [newSubCategoryName, setNewSubCategoryName] = useState("");
 
-  const ellipsisTemplate = (value?: string, maxWidth: string = "120px") => (
+  const ellipsisTemplate = (
+    value?: string,
+    maxWidth: string = "120px",
+    cellClassName?: string,
+  ) => (
     <span
-      className={styles.ellipsisCell}
+      className={`${styles.ellipsisCell}${
+        cellClassName ? ` ${cellClassName}` : ""
+      }`}
       style={{ maxWidth }}
       title={value || ""}
     >
@@ -166,6 +183,36 @@ function Dashboard({ context }: DashboardProps) {
     loadPaymentType();
   }, []);
 
+  const getDueStatus = (scheduledDate?: string | Date): string => {
+    if (!scheduledDate) return "-";
+
+    const today = new Date();
+    const target = new Date(scheduledDate);
+
+    // remove time
+    today.setHours(0, 0, 0, 0);
+    target.setHours(0, 0, 0, 0);
+
+    const diffTime = target.getTime() - today.getTime();
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffDays === 0) return "Due today";
+
+    if (diffDays === 1) return "Due tomorrow";
+
+    if (diffDays > 1 && diffDays < 30) return `Due in ${diffDays} days`;
+
+    if (diffDays >= 30) {
+      const months = Math.floor(diffDays / 30);
+      const days = diffDays % 30;
+      return `Due in ${months} month(s) ${days} day(s)`;
+    }
+
+    if (diffDays < 0) return `Overdue by ${Math.abs(diffDays)} day(s)`;
+
+    return "-";
+  };
+
   function applyFilters(
     data: PaymentRequestData[],
     tabIndex: number,
@@ -191,6 +238,10 @@ function Dashboard({ context }: DashboardProps) {
         break;
 
       case 3:
+        filtered = data.filter((item) => item.CEOStatus !== true);
+        break;
+
+      case 4:
         filtered = data.filter(
           (item) =>
             item.PersonName?.EMail?.toLowerCase() ===
@@ -207,32 +258,33 @@ function Dashboard({ context }: DashboardProps) {
     }
 
     // Status filter
-    if (selecteStatus) {
+    if (selecteStatus && selecteStatus.code !== "All") {
       filtered = filtered.filter(
         (item) => item.PaymentProcess === selecteStatus?.name,
       );
     }
 
     //PaymentType filter
-    if (selectePaymentType) {
+    if (selectePaymentType && selectePaymentType.code !== "All") {
       filtered = filtered.filter(
         (item) => item.PaymentType === selectePaymentType?.name,
       );
     }
+
     //RequestedBy filter
-    if (selectedRequestedBy) {
+    if (selectedRequestedBy && selectedRequestedBy !== "All") {
       filtered = filtered.filter(
         (item) => item.PersonName?.EMail === selectedRequestedBy,
       );
     }
 
-    if (selectedInvoice === "With invoices") {
-      filtered = filtered.filter((item) => item.InvoiceSubmitted === true);
-    }
+    // if (selectedInvoice === "With invoices") {
+    //   filtered = filtered.filter((item) => item.InvoiceSubmitted === true);
+    // }
 
-    if (selectedInvoice === "Without invoices") {
-      filtered = filtered.filter((item) => item.InvoiceSubmitted === false);
-    }
+    // if (selectedInvoice === "Without invoices") {
+    //   filtered = filtered.filter((item) => item.InvoiceSubmitted === false);
+    // }
 
     if (searchText) {
       const search = searchText.toLowerCase();
@@ -241,6 +293,8 @@ function Dashboard({ context }: DashboardProps) {
         const date = item.Date
           ? new Date(item.Date).toLocaleDateString("en-GB")
           : "";
+        const dueStatus =
+          tabIndex === 1 ? getDueStatus(item.PaymentScheduledDate) : "";
 
         return (
           item.Amount?.toString().toLowerCase().includes(search) ||
@@ -251,7 +305,11 @@ function Dashboard({ context }: DashboardProps) {
           item.VendorName?.VendorName?.toLowerCase().includes(search) ||
           item.PaymentFor?.FreelancerName?.toLowerCase().includes(search) ||
           item.PaymentType?.toLowerCase().includes(search) ||
-          item.TypeOfService?.toLowerCase().includes(search)
+          item.TypeOfService?.toLowerCase().includes(search) ||
+          dueStatus.toLowerCase().includes(search) ||
+          item.RequestForsubCategory?.Subcategory?.toLowerCase().includes(
+            search,
+          )
         );
       });
     }
@@ -266,6 +324,7 @@ function Dashboard({ context }: DashboardProps) {
 
       if (data) {
         setAllPaymentRequests(data);
+        return data;
       }
     } catch (error) {
       console.error("Error fetching payment requests:", error);
@@ -275,19 +334,32 @@ function Dashboard({ context }: DashboardProps) {
   };
 
   const toggleReviewFlag = async (rowData: PaymentRequestData) => {
+    const isMarked = !rowData.MarkedAsReview;
     try {
-      setPaymentRequestDataLoading(true);
-
+      //setPaymentRequestDataLoading(true);
       await updateRequest(rowData.Id, {
-        MarkedAsReview: !rowData.MarkedAsReview,
+        MarkedAsReview: isMarked,
       });
-      toast.success("Flag is marked successfully");
-      await fetchPaymentRequestData(); // refresh data
+      // Update the row locally instead of reloading the table.
+      setAllPaymentRequests((requests) =>
+        requests.map((request) =>
+          request.Id === rowData.Id
+            ? { ...request, MarkedAsReview: isMarked }
+            : request,
+        ),
+      );
+      toast.success(
+        isMarked
+          ? "Flag is marked successfully"
+          : "Flag is unmarked successfully",
+      );
+      //await fetchPaymentRequestData(); // refresh data
     } catch (error) {
       console.error("Error updating flag", error);
-    } finally {
-      setPaymentRequestDataLoading(false);
     }
+    //  finally {
+    //   setPaymentRequestDataLoading(false);
+    // }
   };
 
   function rowFlag(rowData: PaymentRequestData) {
@@ -309,10 +381,17 @@ function Dashboard({ context }: DashboardProps) {
 
   const completedDashboardData = React.useMemo(() => {
     const completedPayments = allPaymentRequests.filter(
-      (item) => item.PaymentProcess === "Completed",
+      (item) =>
+        item.PaymentProcess === "Completed" &&
+        (!selectePaymentType ||
+          selectePaymentType.code === "All" ||
+          item.PaymentType === selectePaymentType.name) &&
+        (!selectedRequestedBy ||
+          selectedRequestedBy === "All" ||
+          item.PersonName?.EMail === selectedRequestedBy),
     );
 
-    return completedPayments.map((rec) => {
+    const mappedPayments = completedPayments.map((rec) => {
       const relatedPayments = allRequestPayments.filter(
         (item) => item.RequestID === rec.Id,
       );
@@ -354,25 +433,57 @@ function Dashboard({ context }: DashboardProps) {
         FinalAmount: sum("FinalAmount"),
       };
     });
-  }, [allPaymentRequests, allRequestPayments]);
+
+    const search = searchText.trim().toLowerCase();
+    if (!search) return mappedPayments;
+
+    return mappedPayments.filter((item) =>
+      [
+        item.RequestID,
+        item.RequestBy,
+        item.RequestFor,
+        item.FreelancerName,
+        item.VendorName,
+        item.licenceFor,
+        item.Others,
+        item.CerticationName,
+        item.ReqAmount,
+        item.TDS,
+        item.OtherDeduction,
+        item.GSDAmount,
+        item.FinalAmount,
+      ].some((value) => value?.toString().toLowerCase().includes(search)),
+    );
+  }, [
+    allPaymentRequests,
+    allRequestPayments,
+    searchText,
+    selectePaymentType,
+    selectedRequestedBy,
+  ]);
 
   function rowDate(rowData: PaymentRequestData) {
     const formattedDate = rowData.Date
       ? new Date(rowData.Date).toLocaleDateString("en-GB")
       : "-";
 
-    return ellipsisTemplate(formattedDate, "100px");
+    return ellipsisTemplate(formattedDate, "100px", styles.mutedCell);
   }
 
   function rowApprovedAmount(rowData: any) {
     return ellipsisTemplate(
       formatCurrency(rowData.FinalApprovedAmount) || "-",
-      "100px",
+      "140px",
+      styles.amountCell,
     );
   }
 
   function rowRequestedAmount(rowData: any) {
-    return ellipsisTemplate(formatCurrency(rowData.Amount) || "-", "100px");
+    return ellipsisTemplate(
+      formatCurrency(rowData.Amount) || "-",
+      "140px",
+      styles.amountCell,
+    );
   }
 
   function rowRequestedBy(rowData: any) {
@@ -416,7 +527,7 @@ function Dashboard({ context }: DashboardProps) {
           />
         )}
 
-        <span>{name}</span>
+        <span className={styles.requestedByName}>{name}</span>
       </div>
     );
   }
@@ -453,12 +564,20 @@ function Dashboard({ context }: DashboardProps) {
       category === "Reimbursement" ||
       category === "Salary"
     ) {
-      return <span>{rowData.PersonName?.Title || "-"}</span>;
+      return (
+        <span className={styles.paymentToCell}>
+          {rowData.PersonName?.Title || "-"}
+        </span>
+      );
     }
 
     // Freelancer Payment
     if (category === "Freelancer Payment") {
-      return <span>{rowData.PaymentFor?.FreelancerName || "-"}</span>;
+      return (
+        <span className={styles.paymentToCell}>
+          {rowData.PaymentFor?.FreelancerName || "-"}
+        </span>
+      );
     }
 
     // Vendor based categories
@@ -469,19 +588,23 @@ function Dashboard({ context }: DashboardProps) {
         "Transfer of funds-miscellaneous",
         "Labour Welfare Fund",
         "EB bills",
-        "Internet recharges",
+        "Telecommunication and internet Expenses",
         "Rent",
         "PF",
         "ESI",
-        "Profess tax",
+        "Professional tax",
         "GST",
         "TDS",
       ].includes(category || "")
     ) {
-      return <span>{rowData.VendorName?.VendorName || "-"}</span>;
+      return (
+        <span className={styles.paymentToCell}>
+          {rowData.VendorName?.VendorName || "-"}
+        </span>
+      );
     }
 
-    return <span>-</span>;
+    return <span className={styles.paymentToCell}>-</span>;
   }
 
   const fetchRequestPaymentData = async () => {
@@ -496,6 +619,22 @@ function Dashboard({ context }: DashboardProps) {
       console.error("Error fetching payment requests:", error);
     } finally {
       setPaymentRequestDataLoading(false);
+    }
+  };
+
+  const refreshRequestInfoData = async () => {
+    const [requests] = await Promise.all([
+      fetchPaymentRequestData(),
+      fetchRequestPaymentData(),
+    ]);
+
+    if (requests) {
+      setSelectedRow((currentRow) =>
+        currentRow
+          ? (requests.find((request) => request.Id === currentRow.Id) ??
+            currentRow)
+          : currentRow,
+      );
     }
   };
 
@@ -520,18 +659,25 @@ function Dashboard({ context }: DashboardProps) {
     allPaymentRequests,
     selecteStatus,
     selectePaymentType,
-    selectedInvoice,
+    selectedRequestedBy,
+    // selectedInvoice,
     searchText,
     showFlaggedOnly,
   ]);
 
   console.log("filteredPaymentRequests:", filteredPaymentRequests);
 
-  const onAddNewRequestClick = () => {
+  const onAddNewRequestClick = useCallback(() => {
     setModalType("ADD");
     setSelectedRow(null);
     setShowSideModal(true);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!openNewRequest) return;
+    onAddNewRequestClick();
+    onNewRequestOpened();
+  }, [openNewRequest, onAddNewRequestClick, onNewRequestOpened]);
 
   const onEditRequestClick = (rowData: PaymentRequestData) => {
     setEditMode("VIEW");
@@ -624,7 +770,7 @@ function Dashboard({ context }: DashboardProps) {
     }
 
     if (paymentProcess === "Inprogress" && hasRequest && hasParent) {
-      return { text: "Partially Paid", color: "#d4ac0d", bgColor: "#fff3b0" };
+      return { text: "Partially Paid", color: "#168f92", bgColor: "#d8f6f5" };
     }
 
     return { text: "To be Paid", color: "#ca6f1e", bgColor: "#f9e3d0" };
@@ -641,63 +787,33 @@ function Dashboard({ context }: DashboardProps) {
     if (status === "Inprogress" && !approverStatus && !isManager) {
       return {
         text: "Pending with Manager",
-        color: "#ca6f1e",
-        bgColor: "#f9e3d0",
+        color: "#a16207",
+        bgColor: "#fef3c7",
       };
     }
 
     // Pending with CEO
     if (status === "Inprogress" && (approverStatus || isManager)) {
-      return { text: "Pending with CEO", color: "#ca6f1e", bgColor: "#f9e3d0" };
+      return { text: "Pending with CEO", color: "#5b5bd6", bgColor: "#ecebff" };
     }
 
     // Rejected by Manager
     if (status === "Rejected" && !rowData.FinalRejectedBy?.EMail) {
       return {
         text: "Rejected by Manager",
-        color: "#ef0a07",
-        bgColor: "#fcd6d5",
+        color: "#c2410c",
+        bgColor: "#ffedd5",
       };
     }
 
     // Rejected by CEO
     if (status === "Rejected" && rowData.FinalRejectedBy?.EMail) {
-      return { text: "Rejected by CEO", color: "#ef0a07", bgColor: "#fcd6d5" };
+      return { text: "Rejected by CEO", color: "#b42318", bgColor: "#fee4e2" };
     }
 
     // fallback to normal dashboard status
     return getStatusDetails(rowData);
   }
-
-  const getDueStatus = (scheduledDate?: string | Date): string => {
-    if (!scheduledDate) return "-";
-
-    const today = new Date();
-    const target = new Date(scheduledDate);
-
-    // remove time
-    today.setHours(0, 0, 0, 0);
-    target.setHours(0, 0, 0, 0);
-
-    const diffTime = target.getTime() - today.getTime();
-    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) return "Due today";
-
-    if (diffDays === 1) return "Due tomorrow";
-
-    if (diffDays > 1 && diffDays < 30) return `Due in ${diffDays} days`;
-
-    if (diffDays >= 30) {
-      const months = Math.floor(diffDays / 30);
-      const days = diffDays % 30;
-      return `Due in ${months} month(s) ${days} day(s)`;
-    }
-
-    if (diffDays < 0) return `Overdue by ${Math.abs(diffDays)} day(s)`;
-
-    return "-";
-  };
 
   function rowStatus(rowData: PaymentRequestData) {
     // 👉 If Scheduled tab
@@ -706,16 +822,10 @@ function Dashboard({ context }: DashboardProps) {
 
       return (
         <span
+          className={`${styles.statusBadge} ${styles.scheduledStatus}`}
           style={{
             backgroundColor: "#fef3c7",
             color: "#92400e",
-            padding: "4px 10px",
-            borderRadius: "20px",
-            fontSize: "12px",
-            fontWeight: 500,
-            display: "inline-block",
-            minWidth: "140px",
-            textAlign: "center",
           }}
         >
           {dueText}
@@ -725,20 +835,22 @@ function Dashboard({ context }: DashboardProps) {
 
     // Default existing logic
     const status =
-      activeTab === 3 ? getMyRequestStatus(rowData) : getStatusDetails(rowData);
+      activeTab === 3 || activeTab === 4
+        ? getMyRequestStatus(rowData)
+        : getStatusDetails(rowData);
 
     return (
       <span
+        className={`${styles.statusBadge} ${
+          status.text === "Payment Completed"
+            ? styles.completedStatus
+            : status.text === "Partially Paid"
+              ? styles.partialStatus
+              : ""
+        }`}
         style={{
           backgroundColor: status.bgColor,
           color: status.color,
-          padding: "4px 10px",
-          borderRadius: "20px",
-          fontSize: "12px",
-          fontWeight: 500,
-          display: "inline-block",
-          minWidth: "120px",
-          textAlign: "center",
         }}
       >
         {status.text}
@@ -754,7 +866,9 @@ function Dashboard({ context }: DashboardProps) {
       paymentType === "Vendor Payments" ||
       paymentType === "Freelancer Payment"
     ) {
-      return <span>{rowData.TypeOfService || "-"}</span>;
+      return (
+        <span className={styles.mutedCell}>{rowData.TypeOfService || "-"}</span>
+      );
     }
 
     // N/A cases
@@ -762,7 +876,7 @@ function Dashboard({ context }: DashboardProps) {
       paymentType === "Transfer of funds-miscellaneous" ||
       paymentType === "Labour Welfare Fund"
     ) {
-      return <span>N/A</span>;
+      return <span className={styles.mutedCell}>N/A</span>;
     }
 
     // Subcategory lookup cases
@@ -772,23 +886,31 @@ function Dashboard({ context }: DashboardProps) {
         "Reimbursement",
         "Group health insurance",
         "EB bills",
-        "Internet recharges",
+        "Telecommunication and internet Expenses",
         "Rent",
       ].includes(paymentType || "")
     ) {
-      return <span>{rowData.RequestForsubCategory?.Subcategory || "-"}</span>;
+      return (
+        <span className={styles.mutedCell}>
+          {rowData.RequestForsubCategory?.Subcategory || "-"}
+        </span>
+      );
     }
 
     // Month/Year cases
     if (
-      ["ESI", "Salary", "PF", "TDS", "GST", "Profess tax"].includes(
+      ["ESI", "Salary", "PF", "TDS", "GST", "Professional tax"].includes(
         paymentType || "",
       )
     ) {
-      return <span>{rowData.SubcategoryDate || "-"}</span>;
+      return (
+        <span className={styles.mutedCell}>
+          {rowData.SubcategoryDate || "-"}
+        </span>
+      );
     }
 
-    return <span>-</span>;
+    return <span className={styles.mutedCell}>-</span>;
   }
 
   useEffect(() => {
@@ -798,7 +920,7 @@ function Dashboard({ context }: DashboardProps) {
   }, [modalType]);
 
   const onRowClickHandler = (rowData: PaymentRequestData) => {
-    if (activeTab === 3) {
+    if (activeTab === 4) {
       // My Request tab → Edit mode
       onEditRequestClick(rowData);
     } else if (activeTab === 0 || activeTab === 1) {
@@ -807,369 +929,358 @@ function Dashboard({ context }: DashboardProps) {
     }
   };
 
-  const handleAddCategory = async () => {
-    if (!newCategoryName.trim()) {
-      toast.warn("Main category is required");
-      return;
-    }
+  const resetDashboardFilters = () => {
+    setSelectedStatus(null);
+    setSelectedPaymentType(null);
+    setSelectedRequestedBy(null);
+    // setSelectedInvoice(null);
+    setSearchText("");
+    setShowFlaggedOnly(false);
+  };
 
-    const mainCategory = newCategoryName.trim();
-    const subCategory = newSubCategoryName.trim();
+  const handleTabChange = (tabIndex: number) => {
+    if (tabIndex === activeTab) return;
 
-    try {
-      // duplicate check (main category)
-      const existingMain = paymentType.some(
-        (item) => item.name.toLowerCase() === mainCategory.toLowerCase(),
-      );
+    resetDashboardFilters();
+    setActiveTab(tabIndex);
+  };
 
-      if (existingMain) {
-        toast.warn("Main category already exists");
-        return;
-      }
-
-      // STEP 1 — Add choice column category
-      const choiceResult = await addPaymentTypeChoice(mainCategory);
-
-      if (!choiceResult.success) {
-        toast.error(choiceResult.message);
-        return;
-      }
-
-      // STEP 2 — Add MainCategory list item
-      const mainCategoryResponse = await addNewCategory({
-        MainCategory: mainCategory,
-      });
-
-      if (mainCategoryResponse.error) {
-        toast.error(
-          "Category added in choice column but failed in MainCategory list",
-        );
-
-        return;
-      }
-
-      const mainCategoryID =
-        mainCategoryResponse?.data?.data?.ID ||
-        mainCategoryResponse?.data?.data?.ID;
-
-      // STEP 3 — Add SubCategory (optional)
-      if (subCategory) {
-        const subCategoryResponse = await addNewSubCategory({
-          Subcategory: subCategory,
-
-          MaincategoryId: mainCategoryID, // lookup column requires Id
-        });
-
-        if (subCategoryResponse.error) {
-          toast.error("Main category created but subcategory failed");
-
-          return;
-        }
-      }
-
-      // refresh dropdown category list
-      const { data } = await fetchPaymentType();
-
-      if (data) {
-        setpaymentType(data);
-      }
-
-      toast.success("Category created successfully");
-
-      // reset modal state
-      setNewCategoryName("");
-      setNewSubCategoryName("");
-      setShowCategoryModal(false);
-    } catch (error) {
-      console.error(error);
-
-      toast.error("Something went wrong");
-    }
+  const handleRequestSubmitted = async () => {
+    await fetchPaymentRequestData();
+    resetDashboardFilters();
+    setActiveTab(4);
   };
 
   return (
     <div className={styles.container}>
-      <div className={styles.headerRow}>
-        {/* Tabs section */}
-        <div className={styles.tabs}>
-          {tabs.map((tab, index) => (
-            <div
-              key={tab.id}
-              className={`${styles.tab} ${
-                activeTab === index ? styles.activeTab : ""
-              }`}
-              onClick={() => setActiveTab(index)}
-            >
-              {tab.label}
+      <section className={styles.dashboardHeader}>
+        <div className={styles.dashboardTitleRow}>
+          <h1 className={styles.pageTitle}>{tabs[activeTab].label}</h1>
+          <button
+            type="button"
+            className={styles.newRequest}
+            onClick={onNewRequestClick}
+          >
+            <i className="fa-solid fa-plus" />
+            <span>New Request</span>
+          </button>
+        </div>
+      </section>
+
+      <div className={styles.tabs}>
+        {tabs.map((tab, index) => (
+          <button
+            type="button"
+            key={tab.id}
+            className={`${styles.tab} ${
+              activeTab === index ? styles.activeTab : ""
+            }`}
+            onClick={() => handleTabChange(index)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <section className={styles.requestsPanel}>
+        <div className={styles.filterRow}>
+          {(activeTab === 0 || activeTab === 1) && (
+            <div className={styles.flaggedBox}>
+              <input
+                type="checkbox"
+                checked={showFlaggedOnly}
+                onChange={(e) => setShowFlaggedOnly(e.target.checked ?? false)}
+              />
+              <span className={styles.flaggedText}>Flagged</span>
             </div>
-          ))}
+          )}
 
-          {/* Sliding underline */}
-          <span
-            className={styles.underline}
-            style={{
-              transform: `translateX(${activeTab * 100}%)`,
-            }}
+          {(activeTab === 0 || activeTab === 4) && (
+            <InputField
+              type="dropdown"
+              label=""
+              id="status"
+              value={selecteStatus}
+              onChange={(e) => setSelectedStatus(e.value)}
+              options={status.map((item) => ({
+                label: item.name,
+                value: item,
+              }))}
+              className={styles.filterDropdown}
+              placeholder="Status"
+            />
+          )}
+
+          <InputField
+            type="dropdown"
+            label=""
+            id="paymentType"
+            value={selectePaymentType}
+            onChange={(e) => setSelectedPaymentType(e.value)}
+            options={paymentType.map((item) => ({
+              label: item.name,
+              value: item,
+            }))}
+            className={styles.filterDropdown}
+            placeholder="Category"
           />
-        </div>
-        {/* Buttons on right */}
-        <div className={styles.actions}>
-          <button
-            className={styles.ctgryBtn}
-            onClick={() => setShowCategoryModal(true)}
-          >
-            New Category
-          </button>
-          <button className={styles.headerBtn} onClick={onAddNewRequestClick}>
-            My Request
-          </button>
-          <button
-            className={styles.headerBtn}
-            onClick={async () => {
-              // reset filters
-              setSelectedStatus(null);
-              setSelectedPaymentType(null);
-              setSelectedRequestedBy("");
-              setSelectedInvoice("All");
-              setSearchText("");
-              setShowFlaggedOnly(false);
+          {activeTab !== 4 && (
+            <InputField
+              type="dropdown"
+              label=""
+              id="requestedBy"
+              value={selectedRequestedBy}
+              onChange={(e) => setSelectedRequestedBy(e.value)}
+              options={[
+                { label: "All", value: "All" },
+                ...requestedByOptions.map((item) => ({
+                  label: item.Value,
+                  value: item.Mail,
+                })),
+              ]}
+              className={styles.filterDropdown}
+              placeholder="Requested by"
+            />
+          )}
+          {/* {activeTab === 0 && (
+            <InputField
+              type="dropdown"
+              label=""
+              id="invoiceFilter"
+              value={selectedInvoice}
+              onChange={(e) => setSelectedInvoice(e.value)}
+              options={[
+                { label: "Without invoices", value: "Without invoices" },
+                { label: "With invoices", value: "With invoices" },
+              ]}
+              className={styles.filterDropdown}
+              placeholder="Invoice"
+            />
+          )} */}
 
-              // reload data
-              await Promise.all([
-                fetchPaymentRequestData(),
-                fetchRequestPaymentData(),
-              ]);
-            }}
-          >
-            {" "}
-            <i className="fa-solid fa-arrow-rotate-right" />
-          </button>
-        </div>
-      </div>
-
-      {/* Filter section */}
-
-      <div className={styles.filterRow}>
-        {(activeTab === 0 || activeTab === 1) && (
-          <div className={styles.flaggedBox}>
+          <div className={styles.searchBox}>
             <input
-              type="checkbox"
-              checked={showFlaggedOnly}
-              onChange={(e) => setShowFlaggedOnly(e.target.checked ?? false)}
+              type="text"
+              placeholder="Search..."
+              className={styles.searchInput}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
             />
-            <span className={styles.flaggedText}>Flagged</span>
+            <i className="fa-solid fa-magnifying-glass" />
           </div>
-        )}
+          <div className={styles.filterActions}>
+            <button
+              className={styles.filterResetBtn}
+              onClick={async () => {
+                // reset filters
+                setSelectedStatus(null);
+                setSelectedPaymentType(null);
+                setSelectedRequestedBy(null);
+                // setSelectedInvoice(null);
+                setSearchText("");
+                setShowFlaggedOnly(false);
 
-        <InputField
-          type="dropdown"
-          label=""
-          id="status"
-          value={selecteStatus}
-          onChange={(e) => setSelectedStatus(e.value)}
-          options={status.map((item) => ({
-            label: item.name,
-            value: item,
-          }))}
-          className={styles.filterDropdown}
-          placeholder="Status"
-        />
-
-        <InputField
-          type="dropdown"
-          label=""
-          id="paymentType"
-          value={selectePaymentType}
-          onChange={(e) => setSelectedPaymentType(e.value)}
-          options={paymentType.map((item) => ({
-            label: item.name,
-            value: item,
-          }))}
-          className={styles.filterDropdown}
-          placeholder="Category"
-        />
-
-        <InputField
-          type="dropdown"
-          label=""
-          id="requestedBy"
-          value={selectedRequestedBy}
-          onChange={(e) => setSelectedRequestedBy(e.value)}
-          options={requestedByOptions.map((item) => ({
-            label: item.Value,
-            value: item.Mail,
-          }))}
-          className={styles.filterDropdown}
-          placeholder="Requested by"
-        />
-
-        <InputField
-          type="dropdown"
-          label=""
-          id="invoiceFilter"
-          value={selectedInvoice}
-          onChange={(e) => setSelectedInvoice(e.value)}
-          options={[
-            { label: "All", value: "All" },
-            { label: "Without invoices", value: "Without invoices" },
-            { label: "With invoices", value: "With invoices" },
-          ]}
-          className={styles.filterDropdown}
-        />
-
-        <div className={styles.searchBox}>
-          <input
-            type="text"
-            placeholder="Search..."
-            className={styles.searchInput}
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-          />
-          <i className="fa-solid fa-magnifying-glass" />
+                // reload data
+                await Promise.all([
+                  fetchPaymentRequestData(),
+                  fetchRequestPaymentData(),
+                ]);
+              }}
+            >
+              {" "}
+              <i className="fa-solid fa-arrow-rotate-right" />
+            </button>
+            {/* <button
+              type="button"
+              className={styles.newRequest}
+              onClick={onNewRequestClick}
+            >
+              <i className="fa-solid fa-plus" />
+              <span>New Request</span>
+            </button> */}
+          </div>
         </div>
-      </div>
 
-      <div className={styles.content}>
-        {paymentRequestDataLoading ? (
-          <div className={styles.loaderWrapper}>
-            <img
-              src={loaderLogo}
-              alt="Loading..."
-              className={styles.loaderImage}
+        <div className={styles.content}>
+          {paymentRequestDataLoading ? (
+            <div className={styles.loaderWrapper}>
+              <img
+                src={loaderLogo}
+                alt="Loading..."
+                className={styles.loaderImage}
+              />
+              <p>Loading data...</p>
+            </div>
+          ) : activeTab === 2 ? (
+            <Table
+              value={completedDashboardData}
+              dataKey="Id"
+              loading={paymentRequestDataLoading}
+              paginator
+              rows={10}
+              emptyMessage="No data available"
+              columns={[
+                {
+                  field: "RequestID",
+                  header: "Request Id",
+                  body: (rowData) =>
+                    ellipsisTemplate(rowData.RequestID, "100px"),
+                },
+                {
+                  field: "RequestBy",
+                  header: "Requested By",
+                  body: (rowData) => rowRequestedBy(rowData),
+                },
+                {
+                  field: "RequestFor",
+                  header: "Category",
+                  body: (rowData) =>
+                    ellipsisTemplate(rowData.RequestFor, "120px"),
+                },
+                {
+                  field: "ReqAmount",
+                  header: "Requested Amount",
+                  body: (rowData) => rowReqAmount(rowData),
+                },
+                {
+                  field: "TDS",
+                  header: "TDS",
+                  body: (rowData) => rowTdsAmount(rowData),
+                },
+
+                {
+                  field: "OtherDeduction",
+                  header: "Other Deduction",
+                  body: (rowData) => rowODAmount(rowData),
+                },
+                { field: "GSDAmount", header: "GST Amount" },
+                {
+                  field: "FinalAmount",
+                  header: "Final Amount",
+                  body: (rowData) => rowFinalAmount(rowData),
+                },
+              ]}
             />
-            <p>Loading data...</p>
-          </div>
-        ) : activeTab === 2 ? (
-          <Table
-            value={completedDashboardData}
-            dataKey="Id"
-            loading={paymentRequestDataLoading}
-            paginator
-            rows={10}
-            emptyMessage="No data available"
-            columns={[
-              {
-                field: "RequestID",
-                header: "Request Id",
-                body: (rowData) => ellipsisTemplate(rowData.RequestID, "100px"),
-              },
-              {
-                field: "RequestBy",
-                header: "Requested By",
-                body: (rowData) => rowRequestedBy(rowData),
-              },
-              {
-                field: "RequestFor",
-                header: "Category",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.RequestFor, "120px"),
-              },
-              {
-                field: "ReqAmount",
-                header: "Requested Amount",
-                body: (rowData) => rowReqAmount(rowData),
-              },
-              {
-                field: "TDS",
-                header: "TDS",
-                body: (rowData) => rowTdsAmount(rowData),
-              },
+          ) : (
+            <Table
+              value={filteredPaymentRequests}
+              dataKey="Id"
+              loading={paymentRequestDataLoading}
+              paginator
+              rows={10}
+              onRowClick={(e) =>
+                onRowClickHandler(e.data as PaymentRequestData)
+              }
+              emptyMessage="No data available"
+              columns={[
+                {
+                  field: "RequestID",
+                  header: "Request Id",
+                  style: { minWidth: "112px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.RequestID,
+                      "100px",
+                      styles.requestIdCell,
+                    ),
+                },
+                {
+                  field: "Date",
+                  header: "Date",
+                  style: { minWidth: "112px" },
+                  body: (rowData) => rowDate(rowData),
+                },
+                {
+                  field: "PaymentType",
+                  header: "Category",
+                  style: { minWidth: "155px" },
+                  body: (rowData) =>
+                    ellipsisTemplate(
+                      rowData.PaymentType,
+                      "135px",
+                      styles.mutedCell,
+                    ),
+                },
+                {
+                  field: "",
+                  header: "Sub-Category",
+                  style: { minWidth: "150px" },
+                  body: (rowData) => rowSubCategory(rowData),
+                },
+                {
+                  header: "Payment To",
+                  style: { minWidth: "165px" },
+                  body: (rowData) => rowPaymentTo(rowData),
+                },
+                ...(activeTab === 3
+                  ? [
+                      {
+                        field: "Amount",
+                        header: "Requested Amount",
+                        style: { minWidth: "155px" },
+                        body: (rowData: any) =>
+                          rowData?.Amount ? rowData.Amount : "-",
+                      },
+                    ]
+                  : []),
+                ...(activeTab === 4
+                  ? [
+                      {
+                        field: "Amount",
+                        header: "Requested Amount",
+                        style: { minWidth: "155px" },
+                        body: (rowData: any) => rowRequestedAmount(rowData),
+                      },
+                    ]
+                  : []),
+                ...(activeTab !== 3
+                  ? [
+                      {
+                        field: "FinalApprovedAmount",
+                        header: "Approved Amount",
+                        style: { minWidth: "155px" },
+                        body: (rowData: any) => rowApprovedAmount(rowData),
+                      },
+                    ]
+                  : []),
+                //{ field: "PaymentProcess", header: "Status" },
+                {
+                  field: "PaymentProcess",
+                  header: "Status",
+                  style: { minWidth: "180px" },
+                  body: (rowData) => rowStatus(rowData),
+                },
+                {
+                  field: "PersonName",
+                  header: "Requested By",
+                  style: { minWidth: "175px" },
+                  body: (rowData) => rowRequestedBy(rowData),
+                },
 
-              {
-                field: "OtherDeduction",
-                header: "Other Deduction",
-                body: (rowData) => rowODAmount(rowData),
-              },
-              { field: "GSDAmount", header: "GST Amount" },
-              {
-                field: "FinalAmount",
-                header: "Final Amount",
-                body: (rowData) => rowFinalAmount(rowData),
-              },
-            ]}
-          />
-        ) : (
-          <Table
-            value={filteredPaymentRequests}
-            dataKey="Id"
-            loading={paymentRequestDataLoading}
-            paginator
-            rows={10}
-            onRowClick={(e) => onRowClickHandler(e.data as PaymentRequestData)}
-            emptyMessage="No data available"
-            columns={[
-              {
-                field: "RequestID",
-                header: "Request Id",
-                body: (rowData) => ellipsisTemplate(rowData.RequestID, "100px"),
-              },
-              {
-                field: "Date",
-                header: "Date",
-                body: (rowData) => rowDate(rowData),
-              },
-              {
-                field: "PaymentType",
-                header: "Category",
-                body: (rowData) =>
-                  ellipsisTemplate(rowData.PaymentType, "120px"),
-              },
-              {
-                field: "",
-                header: "Sub-Category",
-                body: (rowData) => rowSubCategory(rowData),
-              },
-              {
-                header: "Payment To",
-                body: (rowData) => rowPaymentTo(rowData),
-              },
-              ...(activeTab === 3
-                ? [
-                    {
-                      field: "Amount",
-                      header: "Requested Amount",
-                      body: (rowData: any) => rowRequestedAmount(rowData),
-                    },
-                  ]
-                : []),
-              {
-                field: "FinalApprovedAmount",
-                header: "Approved Amount",
-                body: (rowData) => rowApprovedAmount(rowData),
-              },
-              //{ field: "PaymentProcess", header: "Status" },
-              {
-                field: "PaymentProcess",
-                header: "Status",
-                body: (rowData) => rowStatus(rowData),
-              },
-              {
-                field: "PersonName",
-                header: "Requested By",
-                body: (rowData) => rowRequestedBy(rowData),
-              },
-
-              ...(activeTab === 0 || activeTab === 1
-                ? [
-                    {
-                      header: "",
-                      body: (rowData: any) => rowFlag(rowData),
-                    },
-                  ]
-                : []),
-              //{ header: "Actions", body: (rowData) => rowActions(rowData) },
-              ...(activeTab === 3
-                ? [
-                    {
-                      header: "Actions",
-                      body: (rowData: any) => rowActions(rowData),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        )}
-      </div>
+                ...(activeTab === 0 || activeTab === 1
+                  ? [
+                      {
+                        header: "",
+                        style: { width: "48px", minWidth: "48px" },
+                        body: (rowData: any) => rowFlag(rowData),
+                      },
+                    ]
+                  : []),
+                //{ header: "Actions", body: (rowData) => rowActions(rowData) },
+                ...(activeTab === 4
+                  ? [
+                      {
+                        header: "Actions",
+                        style: { minWidth: "90px" },
+                        body: (rowData: any) => rowActions(rowData),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          )}
+        </div>
+      </section>
       <SideModal
         title={modalType === "ADD" ? "Add New Request" : "Request Info"}
         visible={showSideModal}
@@ -1183,7 +1294,7 @@ function Dashboard({ context }: DashboardProps) {
             onClose={() => setShowSideModal(false)}
             onAddNewRequestClick={onAddNewRequestClick}
             selectedRow={selectedRow}
-            refreshDashboard={fetchPaymentRequestData}
+            refreshDashboard={handleRequestSubmitted}
           />
         )}
 
@@ -1195,53 +1306,10 @@ function Dashboard({ context }: DashboardProps) {
             allRequestPayments={allRequestPayments}
             mode={editMode}
             onCloneRequest={onCloneRequestClick}
-            refreshDashboard={fetchPaymentRequestData}
+            refreshDashboard={refreshRequestInfoData}
           />
         )}
       </SideModal>
-      {showCategoryModal && (
-        <div className={styles.confirmOverlay}>
-          <div className={styles.confirmBox}>
-            <p className={styles.ctgryHeaderLbl}>Add Category</p>
-            <div className={styles.ctgryCon}>
-              <InputField
-                type="input-text"
-                label="Category Name"
-                value={newCategoryName}
-                onChange={(e) => setNewCategoryName(e.target.value)}
-                placeholder="Enter category name"
-                labelClassName={styles.categoryLabel}
-              />
-            </div>
-            <div className={styles.ctgryCon}>
-              <InputField
-                type="input-text"
-                label="Sub Category"
-                value={newSubCategoryName}
-                onChange={(e) => setNewSubCategoryName(e.target.value)}
-                placeholder="Enter sub category"
-              />
-            </div>
-
-            <div className={styles.confirmButtons}>
-              <Button
-                label="Cancel"
-                onClick={() => {
-                  setShowCategoryModal(false);
-                  setNewCategoryName("");
-                  setNewSubCategoryName("");
-                }}
-                className={styles.cancelButton}
-              />
-              <Button
-                label="Submit"
-                onClick={handleAddCategory}
-                className={styles.submitButton}
-              />
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

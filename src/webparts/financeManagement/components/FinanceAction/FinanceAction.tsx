@@ -17,6 +17,7 @@ import { mapToDropdownOptions } from "../../../../utils/dropdown";
 interface FinanceActionProps {
   context: any;
   onClose: () => void;
+  onCancel: () => void;
   selectedRow: any;
   action: string | null;
   refreshData: () => void;
@@ -34,11 +35,15 @@ interface StopPaymentHistory {
   ID: number;
 }
 
+const toTaxAmountInput = (value: number | null | undefined): string =>
+  value ? String(value) : "";
+
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 function FinanceAction({
   context,
   selectedRow,
   onClose,
+  onCancel,
   action,
   refreshData,
 }: FinanceActionProps) {
@@ -54,7 +59,7 @@ function FinanceAction({
   const [tds, setTds] = useState("");
   const [otherDeduction, setOtherDeduction] = useState("");
   const [finalPayment, setFinalPayment] = useState<number>(0);
-  const [invoice, setInvoice] = useState("");
+  const [invoice, setInvoice] = useState(selectedRow?.InvoiceNumber ?? "");
 
   const [igst, setIgst] = useState("");
   const [cgst, setCgst] = useState("");
@@ -237,6 +242,9 @@ function FinanceAction({
     const igstVal = Number(igst || 0);
     const cgstVal = Number(cgst || 0);
     const sgstVal = Number(sgst || 0);
+    const igstToSave = igst.trim() ? igstVal : null;
+    const cgstToSave = cgst.trim() ? cgstVal : null;
+    const sgstToSave = sgst.trim() ? sgstVal : null;
 
     const finalAmount = finalApproved - tdsVal - otherVal;
 
@@ -247,7 +255,7 @@ function FinanceAction({
     }
 
     if (checked && igstVal <= 0 && cgstVal <= 0 && sgstVal <= 0) {
-      toast.warn("Please enter GST Amount");
+      toast.warn("Please enter IGST Amount");
       return;
     }
 
@@ -296,9 +304,9 @@ function FinanceAction({
           TDS: tdsVal,
           OtherDeductions: otherVal,
           GSTIN: checked,
-          IGSTAmount: igstVal,
-          CGSTAmount: cgstVal,
-          SGST: sgstVal,
+          IGSTAmount: igstToSave,
+          CGSTAmount: cgstToSave,
+          SGST: sgstToSave,
           InvoiceNumber: invoice,
           RequestID: selectedRow.ID,
         });
@@ -312,9 +320,9 @@ function FinanceAction({
           TDS: tdsVal,
           OtherDeductions: otherVal,
           GSTIN: checked,
-          IGSTAmount: igstVal,
-          CGSTAmount: cgstVal,
-          SGST: sgstVal,
+          IGSTAmount: igstToSave,
+          CGSTAmount: cgstToSave,
+          SGST: sgstToSave,
           InvoiceNumber: invoice,
         });
       }
@@ -476,6 +484,10 @@ function FinanceAction({
 
   useEffect(() => {
     const loadData = async () => {
+      setInvoice(selectedRow?.InvoiceNumber ?? "");
+      setIgst("");
+      setCgst("");
+      setSgst("");
       const response = await fetchRequestPayment();
 
       if (response.error || !response.data) return;
@@ -486,6 +498,9 @@ function FinanceAction({
         (item) => item.RequestID === selectedRow.ID && !item.ParentReqPayID,
       );
 
+      setInvoice(
+        paymentItem?.InvoiceNumber ?? selectedRow?.InvoiceNumber ?? "",
+      );
       setCurrentPaymentItem(paymentItem ?? null);
 
       let balance = 0;
@@ -541,9 +556,6 @@ function FinanceAction({
     setFinalPayment(result > 0 ? result : 0);
   }, [tds, otherDeduction, selectedRow]);
 
-  const invoiceValue =
-    currentPaymentItem?.InvoiceNumber || selectedRow?.InvoiceNumber || "";
-
   useEffect(() => {
     if (!currentPaymentItem && !selectedRow) return;
 
@@ -561,75 +573,104 @@ function FinanceAction({
     }).format(value);
   };
 
-  const igstValue =
-    checked && (currentPaymentItem?.IGSTAmount ?? 0) > 0
-      ? formatCurrency(currentPaymentItem?.IGSTAmount ?? 0)
-      : "";
+  const hasIgstAmount = (currentPaymentItem?.IGSTAmount ?? 0) > 0;
+  const igstValue = hasIgstAmount
+    ? formatCurrency(currentPaymentItem?.IGSTAmount ?? 0)
+    : "";
 
   const cgstValue =
-    checked &&
-    !igst && // IGST is blank
-    (currentPaymentItem?.CGSTAmount ?? 0) > 0
+    !hasIgstAmount && (currentPaymentItem?.CGSTAmount ?? 0) > 0
       ? formatCurrency(currentPaymentItem?.CGSTAmount ?? 0)
       : "";
 
-  const sgstValue =
-    checked && (!igst || Number(igst) === 0)
-      ? (currentPaymentItem?.SGST ?? 0) > 0
-        ? formatCurrency(currentPaymentItem?.SGST ?? 0)
-        : cgst || "" // fallback to CGST input
-      : "";
+  const sgstValue = !hasIgstAmount
+    ? (currentPaymentItem?.SGST ?? 0) > 0
+      ? formatCurrency(currentPaymentItem?.SGST ?? 0)
+      : ""
+    : "";
 
   const restoreOriginalValues = () => {
     if (!currentPaymentItem) return;
 
-    setTds(String(currentPaymentItem.TDS ?? ""));
-    setOtherDeduction(String(currentPaymentItem.OtherDeductions ?? ""));
+    setTds(
+      Number(currentPaymentItem.TDS) === 0
+        ? ""
+        : String(currentPaymentItem.TDS ?? ""),
+    );
+    setOtherDeduction(
+      Number(currentPaymentItem.OtherDeductions) === 0
+        ? ""
+        : String(currentPaymentItem.OtherDeductions ?? ""),
+    );
     setInvoice(currentPaymentItem.InvoiceNumber ?? "");
-    setIgst(String(currentPaymentItem.IGSTAmount ?? ""));
-    setCgst(String(currentPaymentItem.CGSTAmount ?? ""));
-    setSgst(String(currentPaymentItem.SGST ?? ""));
+    setIgst(toTaxAmountInput(currentPaymentItem.IGSTAmount));
+    setCgst(toTaxAmountInput(currentPaymentItem.CGSTAmount));
+    setSgst(toTaxAmountInput(currentPaymentItem.SGST));
     setChecked(currentPaymentItem.GSTIN ?? false);
   };
 
   useEffect(() => {
     if (currentPaymentItem) {
-      setTds(String(currentPaymentItem.TDS ?? ""));
-      setOtherDeduction(String(currentPaymentItem.OtherDeductions ?? ""));
+      setTds(
+        Number(currentPaymentItem.TDS) === 0
+          ? ""
+          : String(currentPaymentItem.TDS ?? ""),
+      );
+      setOtherDeduction(
+        Number(currentPaymentItem.OtherDeductions) === 0
+          ? ""
+          : String(currentPaymentItem.OtherDeductions ?? ""),
+      );
     }
   }, [currentPaymentItem]);
 
   return (
     <div>
       {action === "On Hold" && (
-        <>
+        <section className={`${styles.actionPanel} ${styles.holdAction}`}>
+          <div className={styles.actionHeader}>
+            <span
+              className={`${styles.actionIcon} pi pi-pause`}
+              aria-hidden="true"
+            />
+            <div>
+              <h3 className={styles.actionTitle}>On Hold</h3>
+              <p className={styles.actionSubtitle}>
+                Add a reason to place this payment on hold.
+              </p>
+            </div>
+          </div>
           {onHoldHistory.length > 0 && (
-            <div style={{ marginBottom: "20px" }}>
-              <h4>Previous Hold Reasons</h4>
-
-              {onHoldHistory.map((item) => (
-                <div key={item.ID}>
-                  <strong>{item.Date}</strong> - {item.Reason}
-                </div>
-              ))}
+            <div className={styles.actionHistory}>
+              <h4 className={styles.historyTitle}>Previous Hold Reasons</h4>
+              <div className={styles.historyList}>
+                {onHoldHistory.map((item) => (
+                  <div className={styles.historyItem} key={item.ID}>
+                    <strong>{item.Date}</strong>
+                    <span>{item.Reason}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
-          <InputField
-            type="input-textarea"
-            label="Are you sure want to hold the payment for this request?"
-            id="description"
-            placeholder="Enter"
-            autoResize
-            value={holdDescription}
-            onChange={(e) => setHoldDescription(e.target.value)}
-            rows={5}
-            className="w-full"
-          />
-          <div className={styles.confirmButtons}>
+          <div className={styles.actionForm}>
+            <InputField
+              type="input-textarea"
+              label="Are you sure want to hold the payment for this request?"
+              id="description"
+              placeholder="Enter"
+              autoResize
+              value={holdDescription}
+              onChange={(e) => setHoldDescription(e.target.value)}
+              rows={5}
+              className={styles.actionInput}
+            />
+          </div>
+          <div className={styles.actionFooter}>
             <Button
               className={styles.cancelButton}
               label="No"
-              onClick={onClose}
+              onClick={onCancel}
             />
             <Button
               className={styles.submitButton}
@@ -637,38 +678,54 @@ function FinanceAction({
               onClick={handleOnHold}
             />
           </div>
-        </>
+        </section>
       )}
 
       {action === "Cancel Payment" && (
-        <>
+        <section className={`${styles.actionPanel} ${styles.cancelAction}`}>
+          <div className={styles.actionHeader}>
+            <span
+              className={`${styles.actionIcon} pi pi-times`}
+              aria-hidden="true"
+            />
+            <div>
+              <h3 className={styles.actionTitle}>Cancel Payment</h3>
+              <p className={styles.actionSubtitle}>
+                Add a reason before cancelling this payment.
+              </p>
+            </div>
+          </div>
           {stopPaymentHistory.length > 0 && (
-            <div style={{ marginBottom: "20px" }}>
-              <h4>Previous Cancel Reasons</h4>
-
-              {stopPaymentHistory.map((item) => (
-                <div key={item.ID}>
-                  <strong>{item.Date}</strong> - {item.Reason}
-                </div>
-              ))}
+            <div className={styles.actionHistory}>
+              <h4 className={styles.historyTitle}>Previous Cancel Reasons</h4>
+              <div className={styles.historyList}>
+                {stopPaymentHistory.map((item) => (
+                  <div className={styles.historyItem} key={item.ID}>
+                    <strong>{item.Date}</strong>
+                    <span>{item.Reason}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
-          <InputField
-            type="input-textarea"
-            label="Are you sure want to cancel the payment for this request?"
-            id="description"
-            placeholder="Enter"
-            autoResize
-            value={cancelDescription}
-            onChange={(e) => setCancelDescription(e.target.value)}
-            rows={5}
-            className="w-full"
-          />
-          <div className={styles.confirmButtons}>
+          <div className={styles.actionForm}>
+            <InputField
+              type="input-textarea"
+              label="Are you sure want to cancel the payment for this request?"
+              id="description"
+              placeholder="Enter"
+              autoResize
+              value={cancelDescription}
+              onChange={(e) => setCancelDescription(e.target.value)}
+              rows={5}
+              className={styles.actionInput}
+            />
+          </div>
+          <div className={styles.actionFooter}>
             <Button
               className={styles.cancelButton}
               label="No"
-              onClick={onClose}
+              onClick={onCancel}
             />
             <Button
               className={styles.submitButton}
@@ -676,25 +733,41 @@ function FinanceAction({
               onClick={handleCancelPayment}
             />
           </div>
-        </>
+        </section>
       )}
 
       {action === "Schedule Payment" && (
-        <>
-          <InputField
-            type="calendar"
-            label="Deadline"
-            id="deadline"
-            placeholder="Deadline"
-            value={scheduleDate}
-            onChange={(e) => setScheduleDate(e.value ?? null)}
-            className="w-full"
-          />
-          <div className={styles.confirmButtons}>
+        <section className={`${styles.actionPanel} ${styles.scheduleAction}`}>
+          <div className={styles.actionHeader}>
+            <span
+              className={`${styles.actionIcon} pi pi-calendar`}
+              aria-hidden="true"
+            />
+            <div>
+              <h3 className={styles.actionTitle}>Schedule Payment</h3>
+              <p className={styles.actionSubtitle}>
+                Choose when this payment should be processed.
+              </p>
+            </div>
+          </div>
+          <div className={styles.actionForm}>
+            <InputField
+              type="calendar"
+              label="Deadline"
+              id="deadline"
+              placeholder="Deadline"
+              dateFormat="dd/mm/y"
+              value={scheduleDate}
+              onChange={(e) => setScheduleDate(e.value ?? null)}
+              className={styles.actionInput}
+              labelClassName={styles.categoryLabel}
+            />
+          </div>
+          <div className={styles.actionFooter}>
             <Button
               className={styles.cancelButton}
               label="No"
-              onClick={onClose}
+              onClick={onCancel}
             />
             <Button
               className={styles.submitButton}
@@ -702,16 +775,22 @@ function FinanceAction({
               onClick={handleSchedulePayment}
             />
           </div>
-        </>
+        </section>
       )}
 
       {action === "Proceed Payment" && (
-        <>
+        <div className={styles.proceedPayment}>
           <div className={styles.sectionHeader}>
-            <div className={styles.sectionTitle}>Payment Info</div>
+            <div className={styles.sectionTitle}>
+              <span
+                className={`${styles.paymentIcon} pi pi-wallet`}
+                aria-hidden="true"
+              />
+              <span>Payment Info</span>
+            </div>
 
             <div
-              className={styles.sectionArrow}
+              className={styles.sectionArrowContainer}
               onClick={() => {
                 if (!isRightEnabled) {
                   toast("Please complete payment info details first");
@@ -743,7 +822,10 @@ function FinanceAction({
                     label="Edit"
                     icon="pi pi-pencil"
                     className={styles.editButton}
-                    onClick={() => setIsEditMode(true)}
+                    onClick={() => {
+                      restoreOriginalValues();
+                      setIsEditMode(true);
+                    }}
                   />
                 )}
                 <InputField
@@ -787,12 +869,12 @@ function FinanceAction({
                 <InputField
                   type="input-text"
                   label="Invoice Number"
-                  value={invoice || invoiceValue}
+                  value={invoice}
                   onChange={(e) => setInvoice(e.target.value)}
                   className="w-full"
                   disabled={!isEditMode}
                 />{" "}
-                <div>
+                <div className={styles.gstField}>
                   <label className={styles.checkboxlbl}>GST Payment</label>
 
                   <input
@@ -806,7 +888,7 @@ function FinanceAction({
                 <InputField
                   type="input-text"
                   label="IGST Amount"
-                  value={igst || igstValue}
+                  value={isEditMode ? igst : igstValue}
                   onChange={(e) => setIgst(e.target.value)}
                   className="w-full"
                   disabled={!isEditMode}
@@ -822,8 +904,8 @@ function FinanceAction({
                 />{" "}*/}
                 <InputField
                   type="input-text"
-                  value={cgst || cgstValue}
                   label="CGST Amount"
+                  value={isEditMode ? cgst : cgstValue}
                   onChange={(e) => {
                     setCgst(e.target.value);
                     setSgst(e.target.value); // Automatically set SGST same as CGST
@@ -834,7 +916,7 @@ function FinanceAction({
                 <InputField
                   type="input-text"
                   label="SGST Amount"
-                  value={sgst || sgstValue}
+                  value={isEditMode ? sgst : sgstValue}
                   onChange={(e) => setSgst(e.target.value)}
                   className="w-full"
                   disabled={!isEditMode}
@@ -870,58 +952,78 @@ function FinanceAction({
               }`}
             >
               <div className={styles.balanceHeader}>
-                Balance Amount: ₹ {balanceAmount.toFixed(2)}
+                <i className="fa-solid fa-coins" aria-hidden="true" />
+                <span>Balance Amount: ₹ {balanceAmount.toFixed(2)}</span>
               </div>
-              <InputField
-                type="calendar"
-                label="Date"
-                value={scheduleDate}
-                onChange={(e) => setScheduleDate(e.value ?? null)}
-                className="w-full"
-                labelClassName={styles.categoryLabel}
-              />
-              <InputField
-                type="input-text"
-                label="Paid Amount"
-                value={paidAmount}
-                onChange={(e) => setPaidAmount(e.target.value)}
-                className="w-full"
-                labelClassName={styles.categoryLabel}
-              />{" "}
-              <InputField
-                type="dropdown"
-                label="Account"
-                //bind your account list here
-                value={selectedAccount}
-                onChange={(e) => setSelectedAccount(e.value)}
-                options={mapToDropdownOptions(accounts, {
-                  label: (a) => a.code,
-                  value: (a) => a,
-                })}
-                placeholder="Select"
-                className="w-full"
-                labelClassName={styles.categoryLabel}
-              />
-              <InputField
-                type="input-text"
-                label="Reference"
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-                className="w-full"
-              />
-              <InputField
-                type="input-textarea"
-                label="Remarks"
-                value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-                rows={3}
-                className="w-full"
-              />
+              <div className={styles.paymentEntryGrid}>
+                <div className={styles.paymentField}>
+                  <InputField
+                    type="calendar"
+                    label="Date"
+                    value={scheduleDate}
+                    onChange={(e) => setScheduleDate(e.value ?? null)}
+                    dateFormat="dd/mm/y"
+                    className="w-full"
+                    labelClassName={styles.categoryLabel}
+                    placeholder="Select date"
+                  />
+                </div>
+                <div
+                  className={`${styles.paymentField} ${styles.paidAmountField}`}
+                >
+                  <label className={styles.categoryLabel}>Paid Amount</label>
+                  <div className={styles.currencyInput}>
+                    <InputField
+                      type="input-text"
+                      value={paidAmount}
+                      onChange={(e) => setPaidAmount(e.target.value)}
+                      className={styles.paidAmountInput}
+                      inputAreaClassName={styles.paidAmountInputArea}
+                    />
+                  </div>
+                </div>
+                <div className={styles.paymentField}>
+                  <InputField
+                    type="dropdown"
+                    label="Account"
+                    //bind your account list here
+                    value={selectedAccount}
+                    onChange={(e) => setSelectedAccount(e.value)}
+                    options={mapToDropdownOptions(accounts, {
+                      label: (a) => a.code,
+                      value: (a) => a,
+                    })}
+                    placeholder="Select"
+                    className="w-full"
+                    labelClassName={styles.categoryLabel}
+                  />
+                </div>
+                <div className={styles.paymentField}>
+                  <InputField
+                    type="input-text"
+                    label="Reference"
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                    className="w-full"
+                    placeholder="Enter reference number"
+                  />
+                </div>
+                <div className={styles.paymentRemarks}>
+                  <InputField
+                    type="input-textarea"
+                    label="Remarks"
+                    value={remarks}
+                    onChange={(e) => setRemarks(e.target.value)}
+                    rows={4}
+                    className="w-full"
+                  />
+                </div>
+              </div>
               <div className={styles.buttonsContainer}>
                 <Button
                   className={styles.cancelButton}
                   label="No"
-                  onClick={onClose}
+                  onClick={onCancel}
                 />
                 <Button
                   className={styles.submitButton}
@@ -931,7 +1033,7 @@ function FinanceAction({
               </div>
             </div>
           </div>
-        </>
+        </div>
       )}
     </div>
   );

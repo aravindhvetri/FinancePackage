@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import styles from "./PaymentHistoryForVendorOrFreelancerStyles.module.scss";
 import Table from "../Table/Table";
 import {
@@ -27,11 +27,10 @@ function PaymentHistoryForVendorOrFreelancerDashboard({
 }: PaymentHistoryDashboardProps) {
   const [mergedData, setMergedData] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const today = new Date();
 
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
-
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [searchText, setSearchText] = useState("");
 
   const monthOptions = [
     { label: "All Months", value: "" },
@@ -62,20 +61,6 @@ function PaymentHistoryForVendorOrFreelancerDashboard({
       const requestPayments = requestPayRes.data || [];
 
       let filteredRequests = paymentRequests;
-
-      // Month filter
-      if (selectedMonth) {
-        filteredRequests = filteredRequests.filter(
-          (item) => item.PaymentCompletedMonth === selectedMonth,
-        );
-      }
-
-      // Year filter
-      if (selectedYear) {
-        filteredRequests = filteredRequests.filter(
-          (item) => item.PaymentCompletedYear === selectedYear,
-        );
-      }
 
       // vendor filter
       if (navigateType === "vendor") {
@@ -131,6 +116,8 @@ function PaymentHistoryForVendorOrFreelancerDashboard({
             ? new Date(child.Date).toLocaleDateString("en-GB")
             : "-",
 
+          paymentDate: child.Date || null,
+
           remarks: child.Remarks || "-",
 
           // parent values
@@ -152,10 +139,76 @@ function PaymentHistoryForVendorOrFreelancerDashboard({
     }
   };
 
-  const exportToExcel = () => {
-    if (!mergedData.length) return;
+  const filteredData = useMemo(() => {
+    const search = searchText.trim().toLowerCase();
 
-    const exportData = mergedData.map((row) => ({
+    return mergedData.filter((row) => {
+      const paymentDate = row.paymentDate ? new Date(row.paymentDate) : null;
+
+      if (
+        selectedMonth &&
+        (!paymentDate ||
+          Number.isNaN(paymentDate.getTime()) ||
+          paymentDate.getMonth() + 1 !== selectedMonth)
+      ) {
+        return false;
+      }
+
+      if (
+        selectedYear &&
+        (!paymentDate ||
+          Number.isNaN(paymentDate.getTime()) ||
+          paymentDate.getFullYear() !== selectedYear)
+      ) {
+        return false;
+      }
+
+      if (!search) return true;
+
+      const searchableValues = [
+        row.requestId,
+        row.paymentTo,
+        row.paymentType,
+        row.finalApprovedAmount,
+        row.cgst,
+        row.sgst,
+        row.igst,
+        row.tds,
+        row.amount,
+        row.account,
+        row.date,
+      ];
+
+      return searchableValues.some((value) => {
+        const text = String(value ?? "").toLowerCase();
+        const formattedAmount =
+          typeof value === "number" ? formatCurrency(value).toLowerCase() : "";
+        return text.includes(search) || formattedAmount.includes(search);
+      });
+    });
+  }, [mergedData, searchText, selectedMonth, selectedYear]);
+
+  const yearOptions = [
+    { label: "All Years", value: "" },
+    ...Array.from(
+      new Set(
+        mergedData
+          .map((row) => (row.paymentDate ? new Date(row.paymentDate) : null))
+          .filter(
+            (date): date is Date =>
+              date !== null && !Number.isNaN(date.getTime()),
+          )
+          .map((date) => date.getFullYear()),
+      ),
+    )
+      .sort((a, b) => b - a)
+      .map((year) => ({ label: String(year), value: year })),
+  ];
+
+  const exportToExcel = () => {
+    if (!filteredData.length) return;
+
+    const exportData = filteredData.map((row) => ({
       "Request ID": row.requestId,
       "Payment To": row.paymentTo,
       "Payment Type": row.paymentType,
@@ -190,118 +243,162 @@ function PaymentHistoryForVendorOrFreelancerDashboard({
   useEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadPaymentHistory();
-  }, [navigateType, navigateId, selectedMonth, selectedYear]);
+  }, [navigateType, navigateId]);
+
+  const resetFilters = () => {
+    setSelectedMonth(null);
+    setSelectedYear(null);
+    setSearchText("");
+  };
 
   const renderAmountOrDash = (value: number | undefined | null) =>
     value ? formatCurrency(value) : "-";
 
   return (
     <div className={styles.container}>
-      <div className={styles.headerRow}>
-        <button className={styles.backBtn} onClick={onBack}>
-          ← Back
+      <section className={styles.paymentHeader}>
+        <h1 className={styles.pageTitle}>Payment History</h1>
+        <button
+          type="button"
+          className={styles.exportButton}
+          onClick={exportToExcel}
+        >
+          <i className="fa-solid fa-file-excel" />
+          <span>Export Excel</span>
         </button>
-        <button className={styles.exportBtn} onClick={exportToExcel}>
-          Export Excel
-        </button>
-      </div>
-      <div className={styles.filterRow}>
-        <InputField
-          type="dropdown"
-          id="monthFilter"
-          value={selectedMonth}
-          onChange={(e) => setSelectedMonth(e.value ? Number(e.value) : null)}
-          options={monthOptions}
-          placeholder="All Months"
-          className={styles.filterDropdownOptions}
-        />
+      </section>
 
-        <InputField
-          type="dropdown"
-          id="yearFilter"
-          value={selectedYear}
-          onChange={(e) => setSelectedYear(e.value ? Number(e.value) : null)}
-          options={[
-            { label: "All Years", value: "" },
-            ...Array.from(
-              { length: today.getFullYear() - 2023 + 1 },
-              (_, i) => ({
-                label: String(2023 + i),
-                value: 2023 + i,
-              }),
-            ),
-          ]}
-          placeholder="All Years"
-          className={styles.filterDropdownOptions}
-        />
-      </div>
+      <section className={styles.paymentPanel}>
+        <div className={styles.filterRow}>
+          <button type="button" className={styles.backButton} onClick={onBack}>
+            ← Back
+          </button>
+          <div className={styles.filterControls}>
+            <InputField
+              type="dropdown"
+              id="monthFilter"
+              value={selectedMonth}
+              onChange={(e) =>
+                setSelectedMonth(e.value ? Number(e.value) : null)
+              }
+              options={monthOptions}
+              placeholder="All Months"
+              className={styles.filterDropdownOptions}
+            />
 
-      {loading ? (
-        <div className={styles.loaderWrapper}>
-          <img
-            src={loaderLogo}
-            alt="Loading..."
-            className={styles.loaderImage}
-          />
+            <InputField
+              type="dropdown"
+              id="yearFilter"
+              value={selectedYear}
+              onChange={(e) =>
+                setSelectedYear(e.value ? Number(e.value) : null)
+              }
+              options={yearOptions}
+              placeholder="All Years"
+              className={styles.filterDropdownOptions}
+            />
+            <div className={styles.searchBox}>
+              <InputField
+                type="input-text"
+                id="paymentHistorySearch"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="Search payments"
+                className={styles.searchInput}
+              />
+              <i className="pi pi-search" aria-hidden="true" />
+            </div>
+            <button
+              type="button"
+              className={styles.filterResetBtn}
+              onClick={resetFilters}
+            >
+              Reset
+            </button>
+          </div>
         </div>
-      ) : (
-        <Table
-          value={mergedData}
-          dataKey={"id"}
-          loading={loading}
-          paginator
-          rows={10}
-          emptyMessage="No payment history found"
-          columns={[
-            { field: "requestId", header: "Request ID" },
 
-            { field: "paymentTo", header: "Payment To" },
-            { field: "paymentType", header: "Payment Type" },
-            {
-              //field: "finalApprovedAmount",
-              header: "Invoice Amount",
-              body: (rowData) =>
-                renderAmountOrDash(rowData.finalApprovedAmount),
-            },
-            {
-              //field: "cgst",
-              header: "CGST",
-              body: (rowData) => renderAmountOrDash(rowData.cgst),
-            },
-            {
-              //field: "sgst",
-              header: "SGST",
-              body: (rowData) => renderAmountOrDash(rowData.sgst),
-            },
-            {
-              //field: "igst",
-              header: "IGST",
-              body: (rowData) => renderAmountOrDash(rowData.igst),
-            },
-            {
-              //field: "tds",
-              header: "TDS",
-              body: (rowData) => renderAmountOrDash(rowData.tds),
-            },
-            {
-              //field: "amount",
-              header: "Paid Amount",
-              body: (rowData) =>
-                rowData.amount ? formatCurrency(rowData.amount) : "-",
-            },
-            {
-              //field: "account",
-              header: "Account",
-              body: (rowData) => rowData.account || "-",
-            },
-            {
-              //field: "date",
-              header: "Paid Date",
-              body: (rowData) => rowData.date || "-",
-            },
-          ]}
-        />
-      )}
+        <div className={styles.content}>
+          {loading ? (
+            <div className={styles.loaderWrapper}>
+              <img
+                src={loaderLogo}
+                alt="Loading..."
+                className={styles.loaderImage}
+              />
+            </div>
+          ) : (
+            <Table
+              value={filteredData}
+              dataKey={"id"}
+              loading={loading}
+              paginator
+              rows={10}
+              emptyMessage="No payment history found"
+              columns={[
+                {
+                  field: "requestId",
+                  header: "Request ID",
+                  style: { minWidth: "130px" },
+                },
+
+                {
+                  field: "paymentTo",
+                  header: "Payment To",
+                  style: { minWidth: "170px" },
+                },
+                {
+                  field: "paymentType",
+                  header: "Payment Type",
+                  style: { minWidth: "165px" },
+                },
+                {
+                  header: "Invoice Amount",
+                  body: (rowData) =>
+                    renderAmountOrDash(rowData.finalApprovedAmount),
+                  style: { minWidth: "150px" },
+                },
+                {
+                  header: "CGST",
+                  body: (rowData) => renderAmountOrDash(rowData.cgst),
+                  style: { minWidth: "115px" },
+                },
+                {
+                  header: "SGST",
+                  body: (rowData) => renderAmountOrDash(rowData.sgst),
+                  style: { minWidth: "115px" },
+                },
+                {
+                  header: "IGST",
+                  body: (rowData) => renderAmountOrDash(rowData.igst),
+                  style: { minWidth: "115px" },
+                },
+                {
+                  header: "TDS",
+                  body: (rowData) => renderAmountOrDash(rowData.tds),
+                  style: { minWidth: "115px" },
+                },
+                {
+                  header: "Paid Amount",
+                  body: (rowData) =>
+                    rowData.amount ? formatCurrency(rowData.amount) : "-",
+                  style: { minWidth: "150px" },
+                },
+                {
+                  header: "Account",
+                  body: (rowData) => rowData.account || "-",
+                  style: { minWidth: "180px" },
+                },
+                {
+                  header: "Paid Date",
+                  body: (rowData) => rowData.date || "-",
+                  style: { minWidth: "130px" },
+                },
+              ]}
+            />
+          )}
+        </div>
+      </section>
     </div>
   );
 }
