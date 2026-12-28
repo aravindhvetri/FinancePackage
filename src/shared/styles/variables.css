@@ -1,0 +1,10 @@
+:root {
+  --Green: #3f9f4e;
+  --text-primary: #233447;
+  --surface: #ffffff;
+  --app-background: #f1f7f2;
+  --border-color: #e1e9ef;
+  --radius-md: 6px;
+  --radius-lg: 17px;
+  --transition-fast: 0.2s ease;
+}

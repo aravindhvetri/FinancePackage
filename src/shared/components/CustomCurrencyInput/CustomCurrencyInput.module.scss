@@ -1,0 +1,31 @@
+.group {
+  display: flex;
+  align-items: stretch;
+  width: 90%;
+
+  .currency {
+    flex: 0 0 100px;
+    width: 112px;
+    min-width: 0;
+    border-top-right-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    background: #f4f8f5;
+
+    :global(.p-dropdown-label) {
+      padding-right: 0;
+    }
+
+    :global(.p-dropdown-trigger) {
+      width: 1.5rem;
+    }
+  }
+
+  .amount {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    border-left: 0 !important;
+    border-top-left-radius: 0 !important;
+    border-bottom-left-radius: 0 !important;
+  }
+}

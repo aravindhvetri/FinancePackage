@@ -9,8 +9,11 @@ import { BaseClientSideWebPart } from "@microsoft/sp-webpart-base";
 import { IReadonlyTheme } from "@microsoft/sp-component-base";
 
 import * as strings from "FinanceManagementWebPartStrings";
-import FinanceManagement from "./components/FinanceManagement";
-import { IFinanceManagementProps } from "./components/IFinanceManagementProps";
+import { Provider } from "react-redux";
+import { ISPFXContext, sp } from "@pnp/pnpjs";
+import { store } from "../../redux/store/store";
+import FinanceManagement from "./App/FinanceManagement";
+import { IFinanceManagementProps } from "./App/IFinanceManagementProps";
 import { SPComponentLoader } from "@microsoft/sp-loader";
 require("../../../node_modules/primereact/resources/primereact.min.css");
 import "primereact/resources/themes/bootstrap4-light-blue/theme.css";
@@ -34,7 +37,14 @@ export default class FinanceManagementWebPart extends BaseClientSideWebPart<IFin
         context: this.context,
       });
 
-    ReactDom.render(element, this.domElement);
+    ReactDom.render(
+      React.createElement(
+        Provider as React.FC<{ store: typeof store }>,
+        { store },
+        element,
+      ),
+      this.domElement,
+    );
   }
 
   //Prime React Default Styles SetUp:
@@ -52,6 +62,9 @@ export default class FinanceManagementWebPart extends BaseClientSideWebPart<IFin
   }
 
   protected onInit(): Promise<void> {
+    sp.setup({
+      spfxContext: this.context as unknown as ISPFXContext,
+    });
     return this._getEnvironmentMessage().then((message) => {
       this._environmentMessage = message;
     });
