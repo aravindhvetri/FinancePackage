@@ -7,8 +7,6 @@ export {
   completeBulkPayment,
   fetchAccountChoices,
 } from "../../../shared/services/PaymentRequestServices/PaymentRequestServices";
-export { fetchVendors } from "../../../shared/services/VendorServices/VendorServices";
-export { fetchFreelancers } from "../../../shared/services/FreelancerServices/FreelancerServices";
 
 // Marks a request as completed after a bulk payment.
 export const markRequestCompleted = async (

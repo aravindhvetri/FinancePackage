@@ -12,11 +12,18 @@ import {
   getFreelancerAttachments,
   uploadFreelancerAttachment,
 } from "../services/FreelancerServices";
+import useHasPaymentHistory from "../../../shared/hooks/useHasPaymentHistory";
 
 // Data and state layer for AddFreelancer.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-const useAddFreelancer = ({ onClose, fetchFreelancersDetails, selectedFreelancer, mode, freelancerData }: IAddFreelancerProps) => {
+const useAddFreelancer = ({ onClose, fetchFreelancersDetails, selectedFreelancer, mode, freelancerData, openedFromRequest, setFreelancerMode }: IAddFreelancerProps) => {
   const toast = useToastNotifier();
+  // Delete is offered only once we know there are no payments.
+  const hasPaymentHistory = useHasPaymentHistory(
+    "freelancer",
+    openedFromRequest ? undefined : selectedFreelancer?.ID,
+  );
+  const canDelete = hasPaymentHistory === false;
   const [freelancerName, setFreelancerName] = useState("");
   const [mobileNo, setMobileNo] = useState("");
   const [emailId, setEmailId] = useState("");
@@ -40,11 +47,13 @@ const useAddFreelancer = ({ onClose, fetchFreelancersDetails, selectedFreelancer
   const [attachment, setAttachment] = useState<File | null>(null);
   const [existingAttachment, setExistingAttachment] = useState<any>(null);
 
-  useEffect(() => {
+  // Fills the form from the saved freelancer.
+  const fillForm = (): void => {
     if (selectedFreelancer) {
-      setFreelancerName(selectedFreelancer.FreelancerName);
-      setMobileNo(selectedFreelancer.MobileNumberf);
-      setEmailId(selectedFreelancer.EmailID);
+      setFreelancerName(selectedFreelancer.FreelancerName || "");
+      // Saved as a number or empty; the inputs and checks need text.
+      setMobileNo(String(selectedFreelancer.MobileNumberf ?? ""));
+      setEmailId(selectedFreelancer.EmailID || "");
       setChecked(!!selectedFreelancer.GSTFreelancer);
       setGstNumber(selectedFreelancer.GSTNumber || "");
       setAccountName(selectedFreelancer.AccountName || "");
@@ -57,7 +66,22 @@ const useAddFreelancer = ({ onClose, fetchFreelancersDetails, selectedFreelancer
       );
       setSelectedTypeOfServices(selectedType || null);
     }
+  };
+
+  useEffect(() => {
+    fillForm();
   }, [selectedFreelancer, typeOfServices]);
+
+  // Edit drops the changes and returns to view mode; Add closes the popup.
+  const handleCancel = (): void => {
+    if (mode !== "EDIT") {
+      onClose();
+      return;
+    }
+    fillForm();
+    setAttachment(null);
+    setFreelancerMode("VIEW");
+  };
 
   useEffect(() => {
     const loadTypeOfService = async () => {
@@ -100,11 +124,12 @@ const useAddFreelancer = ({ onClose, fetchFreelancersDetails, selectedFreelancer
       return false;
     }
     // Mobile Number
-    if (mobileNo?.trim() && !/^\d{10}$/.test(mobileNo.trim())) {
+    if (mobileNo.trim() && !/^\d{10}$/.test(mobileNo.trim())) {
       toast.warn("Please enter a valid Mobile Number");
       return false;
     }
     if (
+      mobileNo.trim() &&
       freelancerData.some(
         (item) =>
           item.MobileNumberf?.toString() === mobileNo.trim() &&
@@ -121,6 +146,7 @@ const useAddFreelancer = ({ onClose, fetchFreelancersDetails, selectedFreelancer
     }
 
     if (
+      emailId.trim() &&
       freelancerData.some(
         (item) =>
           item.EmailID?.trim().toLowerCase() === emailId.trim().toLowerCase() &&
@@ -128,6 +154,11 @@ const useAddFreelancer = ({ onClose, fetchFreelancersDetails, selectedFreelancer
       )
     ) {
       toast.warn("Email ID already exists");
+      return false;
+    }
+    // GST Number - mandatory only when GST freelancer is checked
+    if (checked && !gstNumber.trim()) {
+      toast.warn("Please enter GST Number");
       return false;
     }
     return true;
@@ -156,7 +187,12 @@ const useAddFreelancer = ({ onClose, fetchFreelancersDetails, selectedFreelancer
       let itemId: number | null = null;
 
       if (mode === "EDIT" && selectedFreelancer) {
-        await updateFreelancer(selectedFreelancer.ID, payload);
+        // The services return a failed save instead of throwing it.
+        const { error } = await updateFreelancer(selectedFreelancer.ID, payload);
+        if (error) {
+          toast.error("Failed to update freelancer");
+          return;
+        }
         itemId = selectedFreelancer.ID;
         toast.success("Freelancer updated successfully");
       } else {
@@ -164,14 +200,20 @@ const useAddFreelancer = ({ onClose, fetchFreelancersDetails, selectedFreelancer
           ...payload,
           FreelancerID: generateFreelancerId(),
         });
-        console.log("Add Freelancer Response:", res);
+        if (res.error) {
+          toast.error("Failed to add freelancer");
+          return;
+        }
 
         itemId = res?.data?.data?.ID;
         toast.success("Freelancer added successfully");
       }
 
       if (attachment && itemId) {
-        await uploadFreelancerAttachment(itemId, attachment);
+        const { error } = await uploadFreelancerAttachment(itemId, attachment);
+        if (error) {
+          toast.error("Freelancer saved, but the attachment failed to upload");
+        }
       }
 
       await fetchFreelancersDetails();
@@ -207,9 +249,13 @@ const useAddFreelancer = ({ onClose, fetchFreelancersDetails, selectedFreelancer
     if (!selectedFreelancer) return;
 
     try {
-      await updateFreelancer(selectedFreelancer.ID, {
+      const { error } = await updateFreelancer(selectedFreelancer.ID, {
         IsDeleted: true,
       });
+      if (error) {
+        toast.error("Failed to delete freelancer");
+        return;
+      }
 
       toast.success("Freelancer deleted successfully");
 
@@ -253,6 +299,8 @@ const useAddFreelancer = ({ onClose, fetchFreelancersDetails, selectedFreelancer
     handleSubmit,
     isViewMode,
     handleDeleteFreelancer,
+    canDelete,
+    handleCancel,
   };
 };
 

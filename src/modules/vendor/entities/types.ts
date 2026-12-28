@@ -9,6 +9,10 @@ export interface IAddVendorProps {
   selectedVendor: IVendorData | null;
   setVendorMode: (mode: VendorMode) => void;
   vendorData: IVendorData[];
+  // Opened from Add New Request: no delete.
+  openedFromRequest?: boolean;
+  // False hides the edit icon. Shown by default.
+  canEdit?: boolean;
 }
 
 export type VendorMode = "ADD" | "VIEW" | "EDIT";

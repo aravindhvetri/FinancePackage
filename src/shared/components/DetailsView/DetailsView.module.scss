@@ -1,0 +1,22 @@
+.detailsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+  margin: 0;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0b4d53;
+  margin-bottom: 4px;
+}
+
+.value {
+  margin: 0;
+  font-size: 14px;
+  color: #34445a;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

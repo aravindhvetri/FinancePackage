@@ -18,7 +18,9 @@ import FinanceAction from "../../financeAction/FinanceAction/FinanceAction";
 import AddVendor from "../../../../vendor/components/AddVendor/AddVendor";
 import AddFreelancer from "../../../../freelancer/components/AddFreelancer/AddFreelancer";
 import useRequestInfo from "../../../hooks/requestDetails/useRequestInfo";
+import RequestInfoDetails from "../RequestInfoDetails/RequestInfoDetails";
 import { IRequestInfoProps } from "../../../entities/types";
+import { getStatusBadgeStyle } from "../../../utils/statusColors";
 
 // RequestInfo view.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
@@ -67,6 +69,8 @@ function RequestInfo(props: IRequestInfoProps) {
     setShowPopup,
     popupType,
     popupMode,
+    setPopupMode,
+    refreshPayees,
     selectedVendorForPopup,
     selectedFreelancerForPopup,
     handleAddClick,
@@ -85,6 +89,7 @@ function RequestInfo(props: IRequestInfoProps) {
     isCategoryWithPaymentTwo,
     isPaymentTo,
     subCategoryLabel,
+    isSubCategoryMandatory,
     isMarriageGift,
     isAddIcon,
     isPaymentToSelected,
@@ -96,6 +101,7 @@ function RequestInfo(props: IRequestInfoProps) {
     isProcessLocked,
     isFieldDisabled,
   } = useRequestInfo(props);
+  const requiredClass = isEditing ? styles.requiredLabel : undefined;
 
   return (
     <div className={styles.pageBg}>
@@ -119,7 +125,12 @@ function RequestInfo(props: IRequestInfoProps) {
           <div className={styles.divider} />
 
           <div className={styles.field}>
-            <span className={styles.statusBadge}>{overallStatusText}</span>
+            <span
+              className={styles.statusBadge}
+              style={getStatusBadgeStyle(overallStatusText)}
+            >
+              {overallStatusText}
+            </span>
           </div>
         </div>
 
@@ -140,11 +151,7 @@ function RequestInfo(props: IRequestInfoProps) {
               className={
                 managerStatus === "Approved"
                   ? styles.valueApproved
-                  : managerStatus === "Rejected"
-                    ? styles.valueRejected
-                    : managerStatus === "Pending"
-                      ? styles.valuePending
-                      : styles.valueMuted
+                  : styles.valueMuted
               }
             >
               {managerStatus}
@@ -159,9 +166,9 @@ function RequestInfo(props: IRequestInfoProps) {
               className={
                 ceoApprovalText === "Approved"
                   ? styles.valueApproved
-                  : ceoApprovalText === "Rejected"
-                    ? styles.valueRejected
-                    : styles.valuePending
+                  : ceoApprovalText === "Pending"
+                    ? styles.valuePending
+                    : styles.valueMuted
               }
             >
               {ceoApprovalText}
@@ -171,9 +178,52 @@ function RequestInfo(props: IRequestInfoProps) {
       </div>
       <div className={styles.bodyCard}>
         <div className={styles.container}>
+          {!isEditing ? (
+            <>
+              <RequestInfoDetails
+                request={selectedRow}
+                subCategoryLabel={subCategoryLabel}
+                showSubCategory={isCategoryWithPayment}
+                showMonthYear={isCategoryWithPaymentTwo}
+                showPaymentTo={isPaymentTo}
+                canViewPayee={mode === "VIEW" && isPaymentToSelected}
+                onViewPayee={handleViewClick}
+                processName={
+                  mode === "PROCEED" && isProcessLocked
+                    ? selectedRow?.FinanceTeamAction
+                    : undefined
+                }
+              />
+              {mode === "PROCEED" && !isProcessLocked && (
+                <div className={`${styles.formGrid} ${styles.processRow}`}>
+                  <CustomDropdown
+                    label="Process"
+                    id="process"
+                    value={selectedFtAction}
+                    onChange={(e) => {
+                      setSelectedFtAction(e.value);
+                      setFormData((prev: any) => ({
+                        ...prev,
+                        FinanceTeamAction: e.value?.name || "",
+                      }));
+                    }}
+                    options={mapToDropdownOptions(ftAction, {
+                      label: (i) => i.name,
+                      value: (i) => i,
+                    })}
+                    placeholder="Select"
+                    className="w-full"
+                    checkmark
+                    highlightOnSelect={false}
+                  />
+                </div>
+              )}
+            </>
+          ) : (
           <div className={styles.formGrid}>
             <CustomDropdown
               label="Category"
+              labelClassName={requiredClass}
               id="category"
               value={selectedCategory}
               onChange={(e) => {
@@ -198,6 +248,9 @@ function RequestInfo(props: IRequestInfoProps) {
             {isCategoryWithPayment && (
               <CustomDropdown
                 label={subCategoryLabel} //"Sub Category"
+                labelClassName={
+                  isSubCategoryMandatory ? requiredClass : undefined
+                }
                 id="subCategory"
                 //value={selectedTypeOfService}
                 value={
@@ -237,7 +290,10 @@ function RequestInfo(props: IRequestInfoProps) {
             )}
             {isCategoryWithPaymentTwo && (
               <div className={styles.halfColumn}>
-                <label htmlFor="month" className={fieldStyles.label}>
+                <label
+                  htmlFor="month"
+                  className={`${fieldStyles.label} ${requiredClass ?? ""}`}
+                >
                   SubCategory
                 </label>
                 <div className={styles.splitField}>
@@ -280,7 +336,13 @@ function RequestInfo(props: IRequestInfoProps) {
               <div className={styles.paymentToField}>
                 <label className={styles.paymentToHeader} htmlFor="paymentto">
                   <span className={styles.labelWithIcon}>
-                    <span>Payment To</span>
+                    <span
+                      className={
+                        isCategoryWithPaymentTwo ? undefined : requiredClass
+                      }
+                    >
+                      Payment To
+                    </span>
                     {mode !== "PROCEED" && (
                       <span className={styles.iconGroup}>
                         {isAddIcon && (
@@ -337,6 +399,7 @@ function RequestInfo(props: IRequestInfoProps) {
             )}
             <CustomCurrencyInput
               label="Amount"
+              labelClassName={requiredClass}
               id="amount"
               placeholder="Enter"
               value={amount}
@@ -367,6 +430,7 @@ function RequestInfo(props: IRequestInfoProps) {
 
             <CustomInput
               label="Invoice Number"
+              labelClassName={checked ? requiredClass : undefined}
               id="invoicenumber"
               className="w-full"
               placeholder="Enter"
@@ -405,6 +469,7 @@ function RequestInfo(props: IRequestInfoProps) {
             <CustomPeoplePicker
               key={selectedRow?.Id}
               label="Spent By"
+              labelClassName={requiredClass}
               id="spendby"
               context={context}
               personSelectionLimit={1}
@@ -434,6 +499,7 @@ function RequestInfo(props: IRequestInfoProps) {
             />
             <CustomDropdown
               label="Practice"
+              labelClassName={requiredClass}
               id="department"
               value={selectedDepartment}
               onChange={(e) => {
@@ -455,6 +521,7 @@ function RequestInfo(props: IRequestInfoProps) {
             />
             <CustomDropdown
               label="Entity"
+              labelClassName={requiredClass}
               id="entity"
               value={selectedEntity}
               onChange={(e) => {
@@ -492,31 +559,8 @@ function RequestInfo(props: IRequestInfoProps) {
               className="w-full"
               disabled={isFieldDisabled}
             />
-
-            {mode === "PROCEED" && (
-              <CustomDropdown
-                label="Process"
-                id="process"
-                value={selectedFtAction}
-                onChange={(e) => {
-                  setSelectedFtAction(e.value);
-                  setFormData((prev: any) => ({
-                    ...prev,
-                    FinanceTeamAction: e.value?.name || "",
-                  }));
-                }}
-                options={mapToDropdownOptions(ftAction, {
-                  label: (i) => i.name,
-                  value: (i) => i,
-                })}
-                placeholder="Select"
-                className="w-full"
-                checkmark
-                highlightOnSelect={false}
-                disabled={isProcessLocked}
-              />
-            )}
           </div>
+          )}
           <div className={styles.buttonsContainer}>
             <CustomButton
               className={styles.cancelButton}
@@ -571,30 +615,27 @@ function RequestInfo(props: IRequestInfoProps) {
         />
       </CustomDialog>
       <CustomDialog
-        title={
-          popupMode === "ADD"
-            ? popupType === "VENDOR"
-              ? "Add Vendor"
-              : "Add Freelancer"
-            : popupType === "VENDOR"
-              ? "View Vendor"
-              : "View Freelancer"
-        }
+        title={`${popupMode === "ADD" ? "Add" : popupMode === "EDIT" ? "Edit" : "View"} ${
+          popupType === "VENDOR" ? "Vendor" : "Freelancer"
+        }`}
         visible={showPopup}
         onHide={() => setShowPopup(false)}
         size="lg"
+        fullHeight
         animate
       >
         {popupType === "VENDOR" && (
           <AddVendor
             context={context}
             onClose={() => setShowPopup(false)}
-            fetchVendorsDetails={() => {}}
+            fetchVendorsDetails={refreshPayees}
             selectedVendor={
-              popupMode === "VIEW" ? selectedVendorForPopup : null
+              popupMode === "ADD" ? null : selectedVendorForPopup
             }
             mode={popupMode}
-            setVendorMode={() => {}}
+            setVendorMode={setPopupMode}
+            openedFromRequest
+            canEdit={isEditing}
             onAddNewVendorClick={() => {}}
             vendorData={vendors}
           />
@@ -604,12 +645,14 @@ function RequestInfo(props: IRequestInfoProps) {
           <AddFreelancer
             context={context}
             onClose={() => setShowPopup(false)}
-            fetchFreelancersDetails={() => {}}
+            fetchFreelancersDetails={refreshPayees}
             selectedFreelancer={
-              popupMode === "VIEW" ? selectedFreelancerForPopup : null
+              popupMode === "ADD" ? null : selectedFreelancerForPopup
             }
             mode={popupMode}
-            setFreelancerMode={() => {}}
+            setFreelancerMode={setPopupMode}
+            openedFromRequest
+            canEdit={isEditing}
             onAddNewFreelancerClick={() => {}}
             freelancerData={freelancers}
           />

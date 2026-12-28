@@ -36,8 +36,6 @@ function ReadyForPayment(props: IReadyForPaymentProps) {
     setSearchText,
     filteredData,
     refreshTable,
-    isSelectedAll,
-    handleSelectAll,
     showProceed,
     closeProceedPopup,
     onConfirmPayment,
@@ -77,15 +75,6 @@ function ReadyForPayment(props: IReadyForPaymentProps) {
 
       <section className={styles.paymentPanel}>
         <div className={styles.filterRow}>
-          <div className={styles.selectAllBox}>
-            <input
-              type="checkbox"
-              checked={isSelectedAll(filteredData)}
-              onChange={handleSelectAll}
-            />
-            <span className={styles.selectAllText}>Select All</span>
-          </div>
-
           <CustomDropdown
             label=""
             id="categoryFilter"

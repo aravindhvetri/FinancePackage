@@ -71,6 +71,10 @@
     height: auto;
     max-height: 85vh;
   }
+  // Keeps short content as tall as a long popup such as Request Info.
+  &.fullHeight {
+    height: 85vh;
+  }
   &.animate {
     animation: popup 200ms;
     @keyframes popup {

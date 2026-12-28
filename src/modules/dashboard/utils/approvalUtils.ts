@@ -1,38 +1,35 @@
-export const getManagerApprovalStatus = (
-  row: any,
-  isManager: boolean,
-): string => {
+import { constants } from "../../../config/constants";
+
+// "Approved" when the history has an approved Manager entry, otherwise "N/A".
+export const getManagerApprovalStatus = (row: any): string => {
   if (!row) return "-";
 
-  // 👉 If user is manager → N/A
-  if (isManager) {
+  try {
+    const history = JSON.parse(row.ApprovalHistory || "[]");
+
+    return history.some(
+      (entry: any) =>
+        entry.Position === "Manager" &&
+        entry.Status === constants.RequestStatus.Approved,
+    )
+      ? "Approved"
+      : "N/A";
+  } catch {
     return "N/A";
   }
-
-  // 👉 Not manager → check approval
-  if (row.ApproverStatus === true) {
-    return "Approved";
-  }
-
-  if (row.RejectedBy?.EMail) {
-    return "Rejected";
-  }
-
-  return "Pending";
 };
 
-export const getCeoApprovalStatus = (
-  row: any,
-): string => {
+// "Pending" while waiting for the CEO, "Approved" once approved, otherwise "N/A".
+export const getCeoApprovalStatus = (row: any): string => {
   if (!row) return "-";
 
-  if (row.CEOStatus === true) {
-    return "Approved";
+  if (
+    row.Status === constants.RequestStatus.Inprogress &&
+    row.ApproverStatus === true &&
+    row.CEOStatus === false
+  ) {
+    return "Pending";
   }
 
-  if (row.FinalRejectedBy?.EMail) {
-    return "Rejected";
-  }
-
-  return "Pending";
+  return row.CEOStatus === true ? "Approved" : "N/A";
 };

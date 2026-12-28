@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
 import * as React from "react";
 import styles from "./AddVendor.module.scss";
+import DetailsView from "../../../../shared/components/DetailsView/DetailsView";
 import CustomButton from "../../../../shared/components/CustomButton/CustomButton";
 import CustomInput from "../../../../shared/components/CustomInput/CustomInput";
 import CustomDropdown from "../../../../shared/components/CustomDropdown/CustomDropdown";
@@ -12,7 +13,13 @@ import { IAddVendorProps } from "../../entities/types";
 // AddVendor view.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 function AddVendor(props: IAddVendorProps) {
-  const { onClose, mode, setVendorMode } = props;
+  const {
+    onClose,
+    mode,
+    setVendorMode,
+    openedFromRequest,
+    canEdit = true,
+  } = props;
   const {
     vendorName,
     setVendorName,
@@ -46,6 +53,8 @@ function AddVendor(props: IAddVendorProps) {
     handleSubmit,
     isViewMode,
     handleDeleteVendor,
+    canDelete,
+    handleCancel,
   } = useAddVendor(props);
 
   return (
@@ -53,24 +62,58 @@ function AddVendor(props: IAddVendorProps) {
       <div className={styles.formHeader}>
         {mode === "VIEW" && (
           <>
-            <button className={styles.reqEditBtn}>
-              <i
-                className="fa-solid fa-pen-to-square"
-                onClick={() => setVendorMode("EDIT")}
-                title="Edit Vendor"
-              />
-            </button>
-            <button className={styles.reqEditBtn}>
-              <i
-                className="fa-solid fa-trash"
-                onClick={() => setShowProceedPopup(true)}
-                title="Edit Vendor"
-              />
-            </button>
+            {canEdit && (
+              <button className={styles.reqEditBtn}>
+                <i
+                  className="fa-solid fa-pen-to-square"
+                  onClick={() => setVendorMode("EDIT")}
+                  title="Edit Vendor"
+                />
+              </button>
+            )}
+            {!openedFromRequest && canDelete && (
+              <button className={styles.reqEditBtn}>
+                <i
+                  className="fa-solid fa-trash"
+                  onClick={() => setShowProceedPopup(true)}
+                  title="Delete Vendor"
+                />
+              </button>
+            )}
           </>
         )}
       </div>
       <div className={styles.container}>
+        {mode === "VIEW" ? (
+          <DetailsView
+            items={[
+              { label: "Vendor Name", value: vendorName },
+              { label: "Mobile Number", value: mobileNo },
+              { label: "GST Vendor", value: checked ? "Yes" : "No" },
+              ...(checked ? [{ label: "GST Number", value: gstNumber }] : []),
+              { label: "Email Id", value: emailId },
+              { label: "Type", value: selectedTypeOfServices?.name },
+              { label: "Account Name", value: accountName },
+              { label: "Bank Name", value: bankName },
+              { label: "Bank Account Number", value: bankAccNo },
+              { label: "Bank IFSC Code", value: bankIfscCode },
+              { label: "Additional Details", value: additionalDetails },
+              {
+                label: "Attachment",
+                value: existingAttachment && (
+                  <a
+                    href={existingAttachment.ServerRelativeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.downloadLink}
+                  >
+                    {existingAttachment.FileName}
+                  </a>
+                ),
+              },
+            ]}
+          />
+        ) : (
         <div className={styles.formGrid}>
           <CustomInput
             label="Vendor Name"
@@ -283,14 +326,15 @@ function AddVendor(props: IAddVendorProps) {
             )}*/}
           </div>
         </div>
+        )}
 
-        <div className={styles.buttonsContainer}>
-          <CustomButton
-            className={styles.cancelButton}
-            label="Cancel"
-            onClick={onClose}
-          />
-          {mode !== "VIEW" && (
+        {mode !== "VIEW" && (
+          <div className={styles.buttonsContainer}>
+            <CustomButton
+              className={styles.cancelButton}
+              label="Cancel"
+              onClick={handleCancel}
+            />
             <CustomButton
               className={styles.submitButton}
               label={mode === "EDIT" ? "Update" : "Submit"}
@@ -299,8 +343,8 @@ function AddVendor(props: IAddVendorProps) {
                 await handleSubmit();
               }}
             />
-          )}
-        </div>
+          </div>
+        )}
         {showProceedPopup && (
           <div className={styles.confirmOverlay}>
             <div className={styles.confirmBox}>

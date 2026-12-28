@@ -46,5 +46,11 @@ export const FIXED_SUB_CATEGORY_LIST = [
   "Labour Welfare Fund",
 ];
 
+// Categories that only need a vendor, picked in the Payment To field.
+export const PAYEE_ONLY_LIST = [
+  "Transfer of funds-miscellaneous",
+  "Labour Welfare Fund",
+];
+
 export const MARRIAGE_GIFT = "Marriage Gift";
 export const MARRIAGE_GIFT_AMOUNT = "50000";

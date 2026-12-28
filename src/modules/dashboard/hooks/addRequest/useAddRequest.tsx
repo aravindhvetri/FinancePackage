@@ -2,12 +2,14 @@
 import {
   FIXED_SUB_CATEGORY_LIST,
   MANDATORY_SUB_CATEGORY_LIST,
+  PAYEE_ONLY_LIST,
   SHORT_MONTHS,
   MARRIAGE_GIFT,
   MARRIAGE_GIFT_AMOUNT,
   TYPE_OF_SERVICE_OPTIONS,
 } from "../../entities/constants";
 import useCurrencySelection from "../useCurrencySelection";
+import { getRequestFormError } from "../../utils/requestValidation";
 import {
   IAddRequestProps,
   ISubCategoryOption,
@@ -38,7 +40,6 @@ import {
   uploadPaymentRequestAttachment,
   fetchDepartmentChoices,
   fetchEntityChoices,
-  getRequestAttachments,
   fetchPaymentType,
   addNewSubCategory,
   addNewCategory,
@@ -70,7 +71,6 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
   } | null>(null);
 
   const [vendors, setVendors] = useState<IVendorData[]>([]);
-  const [selectedVendor, setSelectedVendor] = useState<IVendorData | null>(null);
 
   const [selectedPaymentToVendor, setSelectedPaymentToVendor] =
     useState<IVendorData | null>(null);
@@ -116,7 +116,7 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
   const [selectedFreelancerForPopup, setSelectedFreelancerForPopup] =
     useState<IFreelancerData | null>(null);
 
-  const [popupMode, setPopupMode] = useState<"ADD" | "VIEW">("ADD");
+  const [popupMode, setPopupMode] = useState<"ADD" | "VIEW" | "EDIT">("ADD");
   const [files, setFiles] = useState<File[]>([]);
   const [errors, setErrors] = useState<any>({});
   const [isCloneInitialized, setIsCloneInitialized] = useState(false);
@@ -234,6 +234,10 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
         (item) => item.IsDeleted !== true && item.ActiveStatus === true,
       );
       setVendors(filtered);
+      // Keep the chosen vendor in step with any update made in the popup.
+      const latest = (current: IVendorData | null): IVendorData | null =>
+        filtered.find((item) => item.Id === current?.Id) ?? current;
+      setSelectedPaymentToVendor(latest);
     } else {
       toast.error("Failed to load vendors");
     }
@@ -250,6 +254,10 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
         (item) => item.IsDeleted !== true && item.ActiveStatus === true,
       );
       setFreelancers(filtered);
+      setSelectedFreelancers(
+        (current) =>
+          filtered.find((item) => item.Id === current?.Id) ?? current,
+      );
     } else {
       toast.error("Failed to load freelancers");
     }
@@ -301,7 +309,6 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
 
   /*useEffect(() => {
     setSelectedTypeOfService(null);
-    setSelectedVendor(null);
     setSelectedSubCategory(null);
     setSelectedFreelancers(null);
     setSelectedPaymentToVendor(null);
@@ -312,7 +319,6 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
     if (selectedRow) return; // cloning
 
     setSelectedTypeOfService(null);
-    setSelectedVendor(null);
     setSelectedSubCategory(null);
     setSelectedFreelancers(null);
     setSelectedPaymentToVendor(null);
@@ -329,16 +335,6 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
     ) {
       return mapToDropdownOptions(typeOfService, {
         label: (i) => i.Name,
-        value: (i) => i,
-      });
-    }
-
-    if (
-      categoryName === "Transfer of funds-miscellaneous" ||
-      categoryName === "Labour Welfare Fund"
-    ) {
-      return mapToDropdownOptions(vendors, {
-        label: (i) => i.VendorName, // adjust field if different
         value: (i) => i,
       });
     }
@@ -364,7 +360,7 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
   const isCategoryWithPayment =
     !!selectedCategory &&
     !isCategoryWithPaymentTwo &&
-    selectedCategory.name !== "Labour Welfare Fund";
+    !PAYEE_ONLY_LIST.includes(selectedCategory.name);
 
   const isSubCategoryMandatory =
     !!selectedCategory &&
@@ -387,17 +383,12 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
     "Freelancer Payment",
     "Group health insurance",
     //"Salary",
-    "Employee benefits",
-    "Petty Cash",
+    ...PAYEE_ONLY_LIST,
   ];
 
   const isPaymentTo =
     !!selectedCategory && visiblePaymentTo.includes(selectedCategory.name);
 
-  const subCategoryLabel =
-    selectedCategory?.name === "Transfer of funds-miscellaneous"
-      ? "Payment to"
-      : "Sub-Category";
   const isMarriageGift = selectedSubCategory?.Name === MARRIAGE_GIFT;
 
   useEffect(() => {
@@ -433,114 +424,28 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
     : selectedPaymentToVendor);
 
   const validateBeforeConfirm = (): boolean => {
-    // 1️⃣ Category
-    if (!selectedCategory) {
-      toast.warn("Please Select Category");
+    const formError = getRequestFormError({
+      category: selectedCategory?.name,
+      typeOfService: selectedTypeOfService,
+      subCategory: selectedSubCategory,
+      vendor: selectedPaymentToVendor,
+      freelancer: selectedFreelancers,
+      month: selectedMonth,
+      year: selectedYear,
+      description,
+      amount,
+      invoiceApplicable: checked,
+      invoiceNumber,
+      hasSpentBy: selectedUsers.length > 0,
+      department: selectedDepartment,
+      entity: selectedEntity,
+    });
+
+    if (formError) {
+      toast.warn(formError);
       return false;
     }
 
-    const category = selectedCategory.name;
-
-    // 2️⃣ Sub-category validations
-    if (
-      (category === "Freelancer Payment" || category === "Vendor Payments") &&
-      !selectedTypeOfService
-    ) {
-      toast.warn("Please Select Sub-Category");
-      return false;
-    }
-
-    // 3️⃣ Payment To validations
-    if (category === "Freelancer Payment" && !selectedFreelancers) {
-      toast.warn("Please Select Freelancer Name");
-      return false;
-    }
-
-    if (category === "Vendor Payments" && !selectedPaymentToVendor) {
-      toast.warn("Please Select Vendor Name");
-      return false;
-    }
-
-    if (
-      category === "Group health insurance" &&
-      (!selectedSubCategory || !selectedPaymentToVendor)
-    ) {
-      toast.warn("Please Select Subcategory Type and Vendor Name");
-      return false;
-    }
-
-    if (
-      (category === "Transfer of funds-miscellaneous" ||
-        category === "Labour Welfare Fund") &&
-      !selectedPaymentToVendor
-    ) {
-      toast.warn("Please Select Vendor Name");
-      return false;
-    }
-
-    if (
-      [
-        "Employee benefits",
-        "Reimbursement",
-        "EB bills",
-        "Telecommunication and internet Expenses",
-      ].includes(category) &&
-      !selectedSubCategory
-    ) {
-      toast.warn(`Please Select ${category}`);
-      return false;
-    }
-
-    if (
-      category === "Rent" &&
-      (!selectedSubCategory || !selectedPaymentToVendor)
-    ) {
-      toast.warn("Please Select Rent and Vendor Name");
-      return false;
-    }
-
-    // 4️⃣ Month & Year validation
-    if (
-      ["Salary", "PF", "ESI", "Professional tax", "GST", "TDS"].includes(
-        category,
-      ) &&
-      (!selectedMonth || !selectedYear)
-    ) {
-      toast.warn("Please Select Month and Year");
-      return false;
-    }
-
-    // 5️⃣ Text field validations
-    if (
-      ["License", "Other", "Certification Reimbursement"].includes(category) &&
-      !description.trim()
-    ) {
-      toast.warn(`Please Fill ${category}`);
-      return false;
-    }
-
-    // 6️⃣ Amount
-    if (!amount || Number(amount) <= 0) {
-      toast.warn("Please enter amount to request");
-      return false;
-    }
-
-    // 7️⃣ Spent By
-    if (!selectedUsers.length) {
-      toast.warn("Please select spend by person");
-      return false;
-    }
-
-    if (!selectedDepartment) {
-      toast.warn("Please select Practice");
-      return false;
-    }
-    if (!selectedEntity) {
-      toast.warn("Please select Entity");
-      return false;
-    }
-
-    // ✅ All validations passed
     return true;
   };
 
@@ -822,7 +727,7 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
     if (vendorCategories.includes(selectedCategory.name)) {
       setPopupType("VENDOR");
       setSelectedVendorForPopup(
-        selectedPaymentToVendor || selectedVendor || null,
+        selectedPaymentToVendor,
       );
     } else {
       setPopupType("FREELANCER");
@@ -845,7 +750,8 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
   }, [selectedRow, categories]);
 
   useEffect(() => {
-    const populateCloneData = async () => {
+    // Prefills the form from the cloned request; attachments are not copied.
+    const populateCloneData = (): void => {
       if (!selectedRow) return;
 
       if (!selectedCategory) return;
@@ -898,7 +804,6 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
 
         if (vendorMatch) {
           setSelectedPaymentToVendor(vendorMatch);
-          setSelectedVendor(vendorMatch);
         }
       }
 
@@ -982,24 +887,6 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
         ]);
       }
 
-      // Get original request attachments
-      const result = await getRequestAttachments(String(selectedRow.RequestID));
-
-      if (result.data && result.data.length > 0) {
-        const clonedFiles = await Promise.all(
-          result.data.map(async (attachment: any) => {
-            const response = await fetch(attachment.FileRef);
-            const blob = await response.blob();
-
-            return new File([blob], attachment.FileLeafRef, {
-              type: blob.type,
-            });
-          }),
-        );
-
-        setFiles(clonedFiles);
-      }
-
       setIsCloneInitialized(true);
     };
     populateCloneData();
@@ -1028,8 +915,6 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
     selectedTypeOfService,
     setSelectedTypeOfService,
     vendors,
-    selectedVendor,
-    setSelectedVendor,
     selectedPaymentToVendor,
     setSelectedPaymentToVendor,
     selectedSubCategory,
@@ -1060,6 +945,7 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
     selectedVendorForPopup,
     selectedFreelancerForPopup,
     popupMode,
+    setPopupMode,
     files,
     setFiles,
     isSubmitting,
@@ -1094,7 +980,6 @@ const useAddRequest = ({ context, onClose, selectedRow, refreshDashboard }: IAdd
     loadSubCategories,
     isCategoryWithPaymentTwo,
     isPaymentTo,
-    subCategoryLabel,
     isMarriageGift,
     isAddIcon,
     isPaymentToSelected,

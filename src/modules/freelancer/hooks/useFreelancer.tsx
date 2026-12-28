@@ -13,11 +13,13 @@ import { useNavigate } from "react-router-dom";
 import { constants } from "../../../config/constants";
 import { ICommonPageProps, IFreelancerData } from "../../../types/Types";
 import { fetchFreelancers, updateFreelancer } from "../services/FreelancerServices";
+import { useToastNotifier } from "../../../context/ToastContext";
 
 // Data and state layer for Freelancer.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 const useFreelancer = (_props: ICommonPageProps) => {
   const navigate = useNavigate();
+  const toast = useToastNotifier();
 
   const onOpenPaymentHistory = (_type: "freelancer", id: number): void => {
     navigate(
@@ -131,28 +133,33 @@ const useFreelancer = (_props: ICommonPageProps) => {
   };
 
   const onToggleChange = async (rowData: IFreelancerData, value: boolean) => {
-    try {
-      // Call your update API / SP service
-      await updateFreelancer(rowData.Id, {
-        ActiveStatus: value,
-      });
+    // The service returns a failed save instead of throwing it.
+    const { error } = await updateFreelancer(rowData.Id, {
+      ActiveStatus: value,
+    });
 
-      // Update UI instantly (optional but good UX)
-      setFreelancerData((prev) =>
-        prev.map((item) =>
-          item.Id === rowData.Id ? { ...item, ActiveStatus: value } : item,
-        ),
-      );
-
-      // If using filtered data
-      setFilteredFreelancerData((prev) =>
-        prev.map((item) =>
-          item.Id === rowData.Id ? { ...item, ActiveStatus: value } : item,
-        ),
-      );
-    } catch (error) {
-      console.error("Error updating ActiveStatus", error);
+    if (error) {
+      toast.error("Failed to update active status");
+      return;
     }
+
+    // Update UI instantly (optional but good UX)
+    setFreelancerData((prev) =>
+      prev.map((item) =>
+        item.Id === rowData.Id ? { ...item, ActiveStatus: value } : item,
+      ),
+    );
+
+    // If using filtered data
+    setFilteredFreelancerData((prev) =>
+      prev.map((item) =>
+        item.Id === rowData.Id ? { ...item, ActiveStatus: value } : item,
+      ),
+    );
+
+    toast.success(
+      `Freelancer ${value ? "activated" : "deactivated"} successfully`,
+    );
   };
 
   return {

@@ -32,7 +32,6 @@ export {
   fetchSubCategories,
 } from "../../../shared/services/CategoryServices/CategoryServices";
 export { fetchCurrencies } from "../../../shared/services/CurrencyServices/CurrencyServices";
-export { getManagerGroupMembers } from "../../../shared/services/GroupsServices/GroupsServices";
 
 // Loads recent request IDs used to generate the next request ID.
 export const fetchRecentRequestIds = async (prefix: string): Promise<any[]> =>

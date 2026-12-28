@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
 import * as React from "react";
 import { constants } from "../../../config/constants";
+import { STATUS_COLORS } from "../utils/statusColors";
 import { getDueStatus } from "../utils/dashboardUtils";
 import {
   useState,
@@ -30,7 +31,6 @@ import {
   fetchStatus,
   fetchPaymentType,
   updateRequest,
-  getManagerGroupMembers,
 } from "../services/DashboardServices";
 import { useToastNotifier } from "../../../context/ToastContext";
 
@@ -86,44 +86,16 @@ const useDashboard = ({ context }: ICommonPageProps) => {
   const [activeEditTab, setActiveEditTab] = useState(0);
   const [status, setStatus] = useState<IStatusData[]>([]);
   const [paymentType, setpaymentType] = useState<IPaymentTypeData[]>([]);
-  const [managerEmails, setManagerEmails] = useState<string[]>([]);
 
   const [requestedByOptions, setRequestedByOptions] = useState<
     { Value: string; Mail: string }[]
   >([]);
 
   useEffect(() => {
-    const loadManagers = async () => {
-      try {
-        const members = await getManagerGroupMembers();
-
-        const emails = members
-          .map(
-            (member: any) =>
-              member.mail?.toLowerCase() ||
-              member.userPrincipalName?.toLowerCase(),
-          )
-          .filter(Boolean);
-        console.log("Manager emails: ", emails);
-        setManagerEmails(emails);
-      } catch (error) {
-        console.error("Error fetching manager group members", error);
-      }
-    };
-
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    loadManagers();
-  }, []);
-
-  useEffect(() => {
     if (!allPaymentRequests.length) return;
 
     const filtered = allPaymentRequests
-      .filter(
-        (item) =>
-          item.ApproverStatus === true &&
-          !managerEmails.includes(item.PersonName?.EMail?.toLowerCase()),
-      )
+      .filter((item) => item.ApproverStatus === true)
       .map((rec) => ({
         Value: rec.PersonName?.Title,
         Mail: rec.PersonName?.EMail,
@@ -135,7 +107,7 @@ const useDashboard = ({ context }: ICommonPageProps) => {
     );
 
     setRequestedByOptions(unique);
-  }, [allPaymentRequests, managerEmails]);
+  }, [allPaymentRequests]);
 
   useEffect(() => {
     const loadStatus = async () => {
@@ -504,7 +476,7 @@ const useDashboard = ({ context }: ICommonPageProps) => {
       );
 
     if (paymentProcess === constants.PaymentProcess.Inprogress && financeAction === constants.FinanceTeamAction.OnHold) {
-      return { text: "On Hold", color: "#d4ac0d", bgColor: "#fff3b0" };
+      return { text: "On Hold", ...STATUS_COLORS.onHold };
     }
 
     if (
@@ -512,17 +484,13 @@ const useDashboard = ({ context }: ICommonPageProps) => {
       financeAction === constants.FinanceTeamAction.SchedulePayment
     ) {
       return {
-        text: "Payment Scheduled",
-        color: "#2471a3",
-        bgColor: "#c3daec",
+        text: "Payment Scheduled", ...STATUS_COLORS.scheduled
       };
     }
 
     if (paymentProcess === constants.PaymentProcess.Completed && financeAction === constants.FinanceTeamAction.CancelPayment) {
       return {
-        text: "Payment Cancelled",
-        color: "#ef0a07",
-        bgColor: "#fcd6d5",
+        text: "Payment Cancelled", ...STATUS_COLORS.cancelled
       };
     }
 
@@ -531,52 +499,43 @@ const useDashboard = ({ context }: ICommonPageProps) => {
       (paymentProcess === constants.PaymentProcess.Completed && financeAction === constants.FinanceTeamAction.ProceedPayment)
     ) {
       return {
-        text: "Payment Completed",
-        color: "#229954",
-        bgColor: "#d0f5e0",
+        text: "Payment Completed", ...STATUS_COLORS.completed
       };
     }
 
     if (paymentProcess === constants.PaymentProcess.Inprogress && hasRequest && hasParent) {
-      return { text: "Partially Paid", color: "#168f92", bgColor: "#d8f6f5" };
+      return { text: "Partially Paid", ...STATUS_COLORS.partiallyPaid };
     }
 
-    return { text: "To be Paid", color: "#ca6f1e", bgColor: "#f9e3d0" };
+    return { text: "To be Paid", ...STATUS_COLORS.toBePaid };
   }
 
   function getMyRequestStatus(rowData: IPaymentRequestData) {
     const status = rowData.Status;
     const approverStatus = rowData.ApproverStatus;
-    const requesterEmail = rowData.PersonName?.EMail?.toLowerCase();
-
-    const isManager = managerEmails.includes(requesterEmail);
 
     // Pending with Manager
-    if (status === constants.RequestStatus.Inprogress && !approverStatus && !isManager) {
+    if (status === constants.RequestStatus.Inprogress && !approverStatus) {
       return {
-        text: "Pending with Manager",
-        color: "#a16207",
-        bgColor: "#fef3c7",
+        text: "Pending with Manager", ...STATUS_COLORS.pendingManager
       };
     }
 
     // Pending with CEO
-    if (status === constants.RequestStatus.Inprogress && (approverStatus || isManager)) {
-      return { text: "Pending with CEO", color: "#5b5bd6", bgColor: "#ecebff" };
+    if (status === constants.RequestStatus.Inprogress && approverStatus) {
+      return { text: "Pending with CEO", ...STATUS_COLORS.pendingCeo };
     }
 
     // Rejected by Manager
     if (status === constants.RequestStatus.Rejected && !rowData.FinalRejectedBy?.EMail) {
       return {
-        text: "Rejected by Manager",
-        color: "#c2410c",
-        bgColor: "#ffedd5",
+        text: "Rejected by Manager", ...STATUS_COLORS.rejectedManager
       };
     }
 
     // Rejected by CEO
     if (status === constants.RequestStatus.Rejected && rowData.FinalRejectedBy?.EMail) {
-      return { text: "Rejected by CEO", color: "#b42318", bgColor: "#fee4e2" };
+      return { text: "Rejected by CEO", ...STATUS_COLORS.rejectedCeo };
     }
 
     // fallback to normal dashboard status

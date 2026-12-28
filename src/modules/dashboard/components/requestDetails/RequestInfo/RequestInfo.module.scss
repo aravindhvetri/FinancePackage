@@ -69,8 +69,7 @@
 /* Status Badge */
 .statusBadge {
   align-self: flex-start;
-  background: #fff4e5;
-  color: #e65100;
+  border: 1px solid transparent;
   padding: 6px 12px;
   border-radius: 16px;
   font-size: 13px;
@@ -401,4 +400,15 @@
   margin: 0px;
   width: 16px;
   height: 16px;
+}
+
+.requiredLabel::after {
+  content: "*";
+  color: red;
+  font-size: 12px;
+  margin-left: 3px;
+}
+
+.processRow {
+  margin-top: 16px;
 }

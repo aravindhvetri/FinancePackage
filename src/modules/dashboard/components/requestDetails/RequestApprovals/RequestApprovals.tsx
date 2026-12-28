@@ -4,13 +4,25 @@ import styles from "./RequestApprovals.module.scss";
 import useRequestApprovals from "../../../hooks/requestDetails/useRequestApprovals";
 import { IRequestApprovalsProps } from "../../../entities/types";
 import { getCurrencySymbol } from "../../../../../shared/utils/CommonUtils";
+import EmptyState from "../../../../../shared/components/EmptyState/EmptyState";
+import DetailsView from "../../../../../shared/components/DetailsView/DetailsView";
+
+// Formats an approved amount; history entries can hold text such as "1,000".
+const formatApprovedAmount = (
+  amount: string | number,
+  symbol: string,
+): string => {
+  const value = Number(String(amount).replace(/,/g, ""));
+
+  return isNaN(value) ? "N/A" : `${symbol} ${value.toFixed(2)}`;
+};
 
 // RequestApprovals view.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 function RequestApprovals(props: IRequestApprovalsProps) {
   const {
-    showPaymentActionTables,
-    setShowPaymentActionTables,
+    hasManagerApproval,
+    hasCeoApproval,
     managerApprovalDate,
     managerApprovedAmount,
     managerApprovedBy,
@@ -19,61 +31,52 @@ function RequestApprovals(props: IRequestApprovalsProps) {
     ceoApprovedAmount,
     ceoApprovedBy,
     ceoComments,
-    showPaymentAction,
   } = useRequestApprovals(props);
   const symbol = getCurrencySymbol(props.selectedRow?.PaymentCurrency);
 
   return (
     <div className={styles.approvalSection}>
-      {showPaymentAction && (
-        <h5
-          className={styles.paymentActionBtn}
-          onClick={() => setShowPaymentActionTables((prev) => !prev)}
-        >
-          {" "}
-          Payment Action {showPaymentActionTables ? "▲" : "▼"}
-        </h5>
+      {!hasManagerApproval && !hasCeoApproval && (
+        <EmptyState message="No approvals yet" />
       )}
-      <div>
-        <div className={styles.sectionTitle}>Manager Approval</div>
+      {hasManagerApproval && (
+        <div>
+          <div className={styles.sectionTitle}>Manager Approval</div>
 
-        <div className={styles.formGrid}>
-          <label>Date</label>
-          <input type="text" value={managerApprovalDate} readOnly />
-
-          <label>Approved amount</label>
-          <input
-            type="text"
-            value={`${symbol} ${Number(managerApprovedAmount).toFixed(2)}`}
+          <DetailsView
+            items={[
+              { label: "Date", value: managerApprovalDate },
+              {
+                label: "Approved amount",
+                value: formatApprovedAmount(managerApprovedAmount, symbol),
+              },
+              { label: "Approved by", value: managerApprovedBy },
+              { label: "Comments", value: managerComments },
+            ]}
           />
-
-          <label>Approved by</label>
-          <input type="text" value={managerApprovedBy} readOnly />
-
-          <label>Comments</label>
-          <textarea rows={4} value={managerComments} />
         </div>
-      </div>
-      <div className={styles.ceoApprovalSection}>
-        <div className={styles.sectionTitle}>CEO Approval</div>
+      )}
+      {hasCeoApproval && (
+        <div
+          className={
+            hasManagerApproval ? styles.ceoApprovalSection : undefined
+          }
+        >
+          <div className={styles.sectionTitle}>CEO Approval</div>
 
-        <div className={styles.formGrid}>
-          <label>Date</label>
-          <input type="text" value={ceoApprovalDate} readOnly />
-
-          <label>Approved amount</label>
-          <input
-            type="text"
-            value={`${symbol} ${Number(ceoApprovedAmount).toFixed(2)}`}
+          <DetailsView
+            items={[
+              { label: "Date", value: ceoApprovalDate },
+              {
+                label: "Approved amount",
+                value: formatApprovedAmount(ceoApprovedAmount, symbol),
+              },
+              { label: "Approved by", value: ceoApprovedBy },
+              { label: "Comments", value: ceoComments },
+            ]}
           />
-
-          <label>Approved by</label>
-          <input type="text" value={ceoApprovedBy} readOnly />
-
-          <label>Comments</label>
-          <textarea rows={4} value={ceoComments} />
         </div>
-      </div>
+      )}
     </div>
   );
 }

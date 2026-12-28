@@ -152,7 +152,7 @@ function RequestAttachments(props: IRequestAttachmentsProps) {
                   disabled={!newFiles.length || uploading}
                 >
                   <i className="fa-solid fa-upload" />
-                  {uploading ? "Uploading..." : "Save Files"}
+                  {uploading ? "Uploading..." : "Submit Files"}
                 </button>
               </div>
             )}

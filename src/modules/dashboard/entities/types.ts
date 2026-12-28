@@ -44,9 +44,21 @@ export interface IStopPaymentHistory {
   ID: number;
 }
 
-export interface IPaymentActionProps {
-  context: any;
-  selectedRow: any | undefined;
+export interface IRequestFormValues {
+  category: string | undefined;
+  typeOfService: unknown;
+  subCategory: unknown;
+  vendor: unknown;
+  freelancer: unknown;
+  month: unknown;
+  year: unknown;
+  description: string;
+  amount: string;
+  invoiceApplicable: boolean;
+  invoiceNumber: string;
+  hasSpentBy: boolean;
+  department: unknown;
+  entity: unknown;
 }
 
 export interface IRequestApprovalsProps {

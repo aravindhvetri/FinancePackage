@@ -8,7 +8,6 @@ import RequestAttachments from "../RequestAttachments/RequestAttachments";
 import CustomDialog from "../../../../../shared/components/CustomDialog/CustomDialog";
 import CustomTable from "../../../../../shared/components/CustomTable/CustomTable";
 import CustomButton from "../../../../../shared/components/CustomButton/CustomButton";
-import PaymentAction from "../PaymentAction/PaymentAction";
 import useRequestDetails from "../../../hooks/requestDetails/useRequestDetails";
 import { IRequestDetailsProps } from "../../../entities/types";
 import { formatCurrency } from "../../../../../shared/utils/CommonUtils";
@@ -22,11 +21,14 @@ function RequestDetails(props: IRequestDetailsProps) {
     setActiveEditTab,
     isEditing,
     setIsEditing,
+    formResetKey,
+    handleCancelEdit,
     showHistoryPopup,
     setShowHistoryPopup,
     showDeleteConfirm,
     setShowDeleteConfirm,
     editTabs,
+    canModifyRequest,
     approvalHistoryTableData,
     handleDeleteRequest,
     handleCloneRequest,
@@ -58,19 +60,34 @@ function RequestDetails(props: IRequestDetailsProps) {
                 <i className="fa-solid fa-clone" />
               </button>
 
-              <button
-                className={styles.reqEditBtn}
-                onClick={() => setIsEditing(true)}
-              >
-                <i className="fa-solid fa-pen-to-square" />
-              </button>
+              {canModifyRequest && (
+                <>
+                  {activeEditTab === 0 && (
+                    <button
+                      className={styles.reqEditBtn}
+                      title={isEditing ? "View" : "Edit"}
+                      onClick={
+                        isEditing ? handleCancelEdit : () => setIsEditing(true)
+                      }
+                    >
+                      <i
+                        className={
+                          isEditing
+                            ? "fa-solid fa-eye"
+                            : "fa-solid fa-pen-to-square"
+                        }
+                      />
+                    </button>
+                  )}
 
-              <button
-                className={styles.reqEditBtn}
-                onClick={() => setShowDeleteConfirm(true)}
-              >
-                <i className="fa-solid fa-trash" />
-              </button>
+                  <button
+                    className={styles.reqEditBtn}
+                    onClick={() => setShowDeleteConfirm(true)}
+                  >
+                    <i className="fa-solid fa-trash" />
+                  </button>
+                </>
+              )}
             </>
           )}
 
@@ -86,6 +103,7 @@ function RequestDetails(props: IRequestDetailsProps) {
       <div>
         {activeEditTab === 0 && (
           <RequestInfo
+            key={formResetKey}
             context={context}
             selectedRow={selectedRow}
             mode={mode}
@@ -99,7 +117,10 @@ function RequestDetails(props: IRequestDetailsProps) {
           <RequestAttachments requestId={selectedRow?.RequestID} />
         )}
         {activeEditTab === 2 && (
-          <RequestApprovals context={context} selectedRow={selectedRow} />
+          <RequestApprovals
+            context={context}
+            selectedRow={selectedRow}
+          />
         )}
         {activeEditTab === 3 && (
           <RequestPayments
@@ -107,9 +128,6 @@ function RequestDetails(props: IRequestDetailsProps) {
             selectedRow={selectedRow}
             allRequestPayments={allRequestPayments}
           />
-        )}
-        {activeEditTab === 4 && (
-          <PaymentAction context={context} selectedRow={selectedRow} />
         )}
       </div>
       <CustomDialog

@@ -9,6 +9,10 @@ export interface IAddFreelancerProps {
   selectedFreelancer: IFreelancerData | null;
   setFreelancerMode: (mode: FreelancerMode) => void;
   freelancerData: IFreelancerData[];
+  // Opened from Add New Request: no delete.
+  openedFromRequest?: boolean;
+  // False hides the edit icon. Shown by default.
+  canEdit?: boolean;
 }
 
 export type FreelancerMode = "ADD" | "VIEW" | "EDIT";

@@ -6,6 +6,7 @@ import {
   SHORT_MONTHS,
   MARRIAGE_GIFT,
   MARRIAGE_GIFT_AMOUNT,
+  MANDATORY_SUB_CATEGORY_LIST,
   TYPE_OF_SERVICE_OPTIONS,
 } from "../../entities/constants";
 import {
@@ -40,20 +41,21 @@ import {
   fetchVendors,
   fetchSubCategories,
   fetchFreelancers,
-  getManagerGroupMembers,
   saveRequestInfo,
 } from "../../services/DashboardServices";
 import { useToastNotifier } from "../../../../context/ToastContext";
 import useCurrencySelection from "../useCurrencySelection";
+import { getRequestFormError } from "../../utils/requestValidation";
 
 // Data and state layer for RequestInfo.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditing }: IRequestInfoProps) => {
   const toast = useToastNotifier();
   const [formData, setFormData] = useState<any | null>(null);
+  // True once a payee is saved mid-edit: the form keeps the user's values.
+  const keepEditsRef = React.useRef(false);
   const { currencies, selectedCurrency, setSelectedCurrency } =
     useCurrencySelection(selectedRow?.PaymentCurrencyId);
-  const [isManager, setIsManager] = React.useState<boolean>(false);
   const [categories, setCategories] = useState<ICategoryData[]>([]);
 
   const [selectedCategory, setSelectedCategory] = useState<ICategoryData | null>(
@@ -113,7 +115,7 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
     null,
   );
 
-  const [popupMode, setPopupMode] = useState<"ADD" | "VIEW">("ADD");
+  const [popupMode, setPopupMode] = useState<"ADD" | "VIEW" | "EDIT">("ADD");
 
   const [selectedVendorForPopup, setSelectedVendorForPopup] =
     useState<IVendorData | null>(null);
@@ -250,6 +252,7 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
 
   useEffect(() => {
     if (!selectedRow || categories.length === 0) return;
+    if (keepEditsRef.current) return;
 
     const category = categories.find((c) => c.name === selectedRow.PaymentType);
 
@@ -258,37 +261,62 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
     }
   }, [selectedRow, categories]);
 
+  // Loads the active vendors for the Payment To dropdown.
+  const loadVendors = async (): Promise<void> => {
+    const { data } = await fetchVendors();
+    if (data) {
+      const filtered = data.filter(
+        (item) => item.IsDeleted !== true && item.ActiveStatus === true,
+      );
+      setVendors(filtered);
+      setSelectedPaymentToVendor(
+        (current) =>
+          filtered.find((item) => item.Id === current?.Id) ?? current,
+      );
+      setSelectedVendor(
+        (current) =>
+          filtered.find((item) => item.Id === current?.Id) ?? current,
+      );
+    } else {
+      toast.error("Failed to load roles");
+    }
+  };
+
   useEffect(() => {
-    const loadVendors = async () => {
-      const { data } = await fetchVendors();
-      if (data) {
-        const filtered = data.filter(
-          (item) => item.IsDeleted !== true && item.ActiveStatus === true,
-        );
-        setVendors(filtered);
-      } else {
-        toast.error("Failed to load roles");
-      }
-    };
     // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadVendors();
   }, []);
 
+  // Loads the active freelancers for the Payment To dropdown.
+  const loadFreelancers = async (): Promise<void> => {
+    const { data } = await fetchFreelancers();
+    if (data) {
+      const filtered = data.filter(
+        (item) => item.IsDeleted !== true && item.ActiveStatus === true,
+      );
+      setFreelancers(filtered);
+      setSelectedFreelancers(
+        (current) =>
+          filtered.find((item) => item.Id === current?.Id) ?? current,
+      );
+    } else {
+      toast.error("Failed to load roles");
+    }
+  };
+
   useEffect(() => {
-    const loadFreelancers = async () => {
-      const { data } = await fetchFreelancers();
-      if (data) {
-        const filtered = data.filter(
-          (item) => item.IsDeleted !== true && item.ActiveStatus === true,
-        );
-        setFreelancers(filtered);
-      } else {
-        toast.error("Failed to load roles");
-      }
-    };
     // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadFreelancers();
   }, []);
+
+  // Reloads names and the request after a payee popup save.
+  const refreshPayees = async (): Promise<void> => {
+    // Stops the reload below from overwriting unsaved changes.
+    if (isEditing) keepEditsRef.current = true;
+
+    await Promise.all([loadVendors(), loadFreelancers()]);
+    refreshData();
+  };
 
   useEffect(() => {
     const loadSubCategories = async () => {
@@ -381,6 +409,11 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
       ? "Payment to"
       : "Sub-Category";
   const isMarriageGift = selectedSubCategory?.Name === MARRIAGE_GIFT;
+  // Mandatory markers follow Add New Request.
+  const isSubCategoryMandatory =
+    !!selectedCategory &&
+    (MANDATORY_SUB_CATEGORY_LIST.includes(selectedCategory.name) ||
+      selectedCategory.name === "Labour Welfare Fund");
 
   useEffect(() => {
     if (isMarriageGift) {
@@ -415,7 +448,7 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
     : selectedPaymentToVendor);
 
   useEffect(() => {
-    if (!selectedRow) return;
+    if (!selectedRow || keepEditsRef.current) return;
 
     // basic values
     setAmount(selectedRow.Amount?.toString() || "");
@@ -475,7 +508,21 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
     // vendor
     if (selectedRow.VendorName?.Id) {
       const vendor = vendors.find((v) => v.Id === selectedRow.VendorName.Id);
-      if (vendor) setSelectedPaymentToVendor(vendor);
+      if (vendor) {
+        setSelectedPaymentToVendor(vendor);
+        // Also shown in the "Payment to" sub-category dropdown.
+        setSelectedVendor(vendor);
+      }
+    }
+
+    // spent by (the people picker does not report its default selection)
+    if (selectedRow.SpentBy) {
+      setSelectedUsers([
+        {
+          id: selectedRow.SpentBy.Id,
+          secondaryText: selectedRow.SpentBy.EMail,
+        },
+      ]);
     }
 
     // freelancer
@@ -534,35 +581,7 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
     ftAction,
   ]);
 
-  useEffect(() => {
-    if (!selectedRow?.PersonName?.EMail) return;
-
-    const checkIsManager = async () => {
-      try {
-        const members = await getManagerGroupMembers();
-
-        const requesterEmail = selectedRow.PersonName.EMail.toLowerCase();
-
-        const isUserManager = members.some(
-          (member: any) =>
-            member.mail?.toLowerCase() === requesterEmail ||
-            member.userPrincipalName?.toLowerCase() === requesterEmail,
-        );
-
-        setIsManager(isUserManager);
-      } catch (error) {
-        console.error("Error fetching manager group members", error);
-        setIsManager(false);
-      }
-    };
-
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    checkIsManager();
-  }, [selectedRow]);
-
-
-
-  const managerStatus = getManagerApprovalStatus(selectedRow, isManager);
+  const managerStatus = getManagerApprovalStatus(selectedRow);
 
   const getSubCategoryOptions = () => {
     if (!selectedCategory) return [];
@@ -699,6 +718,35 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
       selectedCategory?.name ??
       formData?.Category ??
       selectedRow?.PaymentType;
+
+    // These categories pick the vendor in the sub-category dropdown.
+    const chosenVendor =
+      category === "Transfer of funds-miscellaneous" ||
+      category === "Labour Welfare Fund"
+        ? selectedVendor
+        : selectedPaymentToVendor;
+
+    const formError = getRequestFormError({
+      category: selectedCategory?.name,
+      typeOfService: selectedTypeOfService,
+      subCategory: selectedSubCategory,
+      vendor: chosenVendor,
+      freelancer: selectedFreelancers,
+      month: selectedMonth,
+      year: selectedYear,
+      description,
+      amount,
+      invoiceApplicable: checked,
+      invoiceNumber,
+      hasSpentBy: selectedUsers.length > 0,
+      department: selectedDepartment,
+      entity: selectedEntity,
+    });
+    if (formError) {
+      toast.warn(formError);
+      return;
+    }
+
     const isSameCategory = category === selectedRow?.PaymentType;
     const paymentForId =
       category === "Freelancer Payment"
@@ -706,8 +754,7 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
           (isSameCategory ? selectedRow?.PaymentFor?.Id : null))
         : null;
     const vendorNameId = vendorCategories.includes(category || "")
-      ? (selectedPaymentToVendor?.Id ??
-        selectedVendor?.Id ??
+      ? (chosenVendor?.Id ??
         (isSameCategory ? selectedRow?.VendorName?.Id : null))
       : null;
     const requestSubCategoryId = [
@@ -733,12 +780,9 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
           : null,
       Description: formData?.Description,
       RequestForsubCategoryId: requestSubCategoryId,
-      SubcategoryDate:
-        formData?.Month && formData?.Year
-          ? `${formData.Month}/${formData.Year}`
-          : formData
-            ? null
-            : undefined,
+      SubcategoryDate: isCategoryWithPaymentTwo
+        ? `${selectedMonth?.Name}/${selectedYear?.Year}`
+        : null,
       Tags: formData?.Tags,
       Department: formData?.Department,
       Entity: formData?.Entity,
@@ -752,6 +796,7 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
     try {
       await saveRequestInfo(selectedRow?.Id, payload);
       toast.success("Request updated successfully");
+      keepEditsRef.current = false;
       setIsEditing(false);
       refreshData();
     } catch (err) {
@@ -780,6 +825,7 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
 
   useEffect(() => {
     if (!selectedRow || typeOfServices.length === 0) return;
+    if (keepEditsRef.current) return;
 
     const selectedTypeOfService = typeOfServices.find(
       (c) => c.Name === selectedRow.TypeOfService,
@@ -840,6 +886,8 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
     setShowPopup,
     popupType,
     popupMode,
+    setPopupMode,
+    refreshPayees,
     selectedVendorForPopup,
     selectedFreelancerForPopup,
     handleAddClick,
@@ -858,6 +906,7 @@ const useRequestInfo = ({ selectedRow, mode, isEditing, refreshData, setIsEditin
     isCategoryWithPaymentTwo,
     isPaymentTo,
     subCategoryLabel,
+    isSubCategoryMandatory,
     isMarriageGift,
     isAddIcon,
     isPaymentToSelected,

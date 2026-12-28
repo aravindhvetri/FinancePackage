@@ -12,11 +12,18 @@ import {
   uploadVendorAttachment,
   getVendorAttachments,
 } from "../services/VendorServices";
+import useHasPaymentHistory from "../../../shared/hooks/useHasPaymentHistory";
 
 // Data and state layer for AddVendor.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-const useAddVendor = ({ onClose, fetchVendorsDetails, selectedVendor, mode, vendorData }: IAddVendorProps) => {
+const useAddVendor = ({ onClose, fetchVendorsDetails, selectedVendor, mode, vendorData, openedFromRequest, setVendorMode }: IAddVendorProps) => {
   const toast = useToastNotifier();
+  // Delete is offered only once we know there are no payments.
+  const hasPaymentHistory = useHasPaymentHistory(
+    "vendor",
+    openedFromRequest ? undefined : selectedVendor?.ID,
+  );
+  const canDelete = hasPaymentHistory === false;
   const [vendorName, setVendorName] = useState("");
   const [mobileNo, setMobileNo] = useState("");
   const [emailId, setEmailId] = useState("");
@@ -40,11 +47,13 @@ const useAddVendor = ({ onClose, fetchVendorsDetails, selectedVendor, mode, vend
   const [attachment, setAttachment] = useState<File | null>(null);
   const [existingAttachment, setExistingAttachment] = useState<any>(null);
 
-  useEffect(() => {
+  // Fills the form from the saved vendor.
+  const fillForm = (): void => {
     if (selectedVendor) {
-      setVendorName(selectedVendor.VendorName);
-      setMobileNo(selectedVendor.MobileNumber);
-      setEmailId(selectedVendor.EmailID);
+      setVendorName(selectedVendor.VendorName || "");
+      // Saved as a number or empty; the inputs and checks need text.
+      setMobileNo(String(selectedVendor.MobileNumber ?? ""));
+      setEmailId(selectedVendor.EmailID || "");
       setChecked(!!selectedVendor.GSTVentor);
       setGstNumber(selectedVendor.GSTNumber || "");
       setAccountName(selectedVendor.AccountName || "");
@@ -63,7 +72,22 @@ const useAddVendor = ({ onClose, fetchVendorsDetails, selectedVendor, mode, vend
 
       setSelectedTypeOfServices(selectedType || null);
     }
+  };
+
+  useEffect(() => {
+    fillForm();
   }, [selectedVendor, typeOfServices]);
+
+  // Edit drops the changes and returns to view mode; Add closes the popup.
+  const handleCancel = (): void => {
+    if (mode !== "EDIT") {
+      onClose();
+      return;
+    }
+    fillForm();
+    setAttachment(null);
+    setVendorMode("VIEW");
+  };
 
   useEffect(() => {
     const loadTypeOfService = async () => {
@@ -89,7 +113,7 @@ const useAddVendor = ({ onClose, fetchVendorsDetails, selectedVendor, mode, vend
 
   const validateBeforeSubmit = (): boolean => {
     //vendor name
-    if (!vendorName) {
+    if (!vendorName.trim()) {
       toast.warn("Please enter Vendor Name");
       return false;
     }
@@ -109,6 +133,7 @@ const useAddVendor = ({ onClose, fetchVendorsDetails, selectedVendor, mode, vend
       return false;
     }
     if (
+      mobileNo &&
       vendorData.some(
         (item) =>
           item.MobileNumber?.toString() === mobileNo &&
@@ -125,6 +150,7 @@ const useAddVendor = ({ onClose, fetchVendorsDetails, selectedVendor, mode, vend
     }
 
     if (
+      emailId.trim() &&
       vendorData.some(
         (item) =>
           item.EmailID?.trim().toLowerCase() === emailId.trim().toLowerCase() &&
@@ -178,27 +204,33 @@ const useAddVendor = ({ onClose, fetchVendorsDetails, selectedVendor, mode, vend
       let itemId: number | null = null;
 
       if (mode === "EDIT" && selectedVendor) {
-        await updateVendor(selectedVendor.ID, payload)
-          .then(() => {
-            toast.success("Vendor updated successfully");
-          })
-          .catch((err) => {
-            toast.error("Failed to update vendor");
-          });
+        // The services return a failed save instead of throwing it.
+        const { error } = await updateVendor(selectedVendor.ID, payload);
+        if (error) {
+          toast.error("Failed to update vendor");
+          return;
+        }
         itemId = selectedVendor.ID;
+        toast.success("Vendor updated successfully");
       } else {
         const res = await addNewVendor({
           ...payload,
           VendorID: generateVendorId(),
         });
-        console.log("Add Vendor Response:", res);
+        if (res.error) {
+          toast.error("Failed to add vendor");
+          return;
+        }
 
         itemId = res?.data?.data?.ID;
         toast.success("Vendor added successfully");
       }
 
       if (attachment && itemId) {
-        await uploadVendorAttachment(itemId, attachment);
+        const { error } = await uploadVendorAttachment(itemId, attachment);
+        if (error) {
+          toast.error("Vendor saved, but the attachment failed to upload");
+        }
       }
 
       await fetchVendorsDetails();
@@ -233,9 +265,13 @@ const useAddVendor = ({ onClose, fetchVendorsDetails, selectedVendor, mode, vend
     if (!selectedVendor) return;
 
     try {
-      await updateVendor(selectedVendor.ID, {
+      const { error } = await updateVendor(selectedVendor.ID, {
         IsDeleted: true,
       });
+      if (error) {
+        toast.error("Failed to delete vendor");
+        return;
+      }
 
       toast.success("Vendor deleted successfully");
 
@@ -280,6 +316,8 @@ const useAddVendor = ({ onClose, fetchVendorsDetails, selectedVendor, mode, vend
     handleSubmit,
     isViewMode,
     handleDeleteVendor,
+    canDelete,
+    handleCancel,
   };
 };
 

@@ -29,8 +29,6 @@ function AddRequest(props: IAddRequestProps) {
     selectedTypeOfService,
     setSelectedTypeOfService,
     vendors,
-    selectedVendor,
-    setSelectedVendor,
     selectedPaymentToVendor,
     setSelectedPaymentToVendor,
     selectedSubCategory,
@@ -61,6 +59,7 @@ function AddRequest(props: IAddRequestProps) {
     selectedVendorForPopup,
     selectedFreelancerForPopup,
     popupMode,
+    setPopupMode,
     files,
     setFiles,
     isSubmitting,
@@ -95,7 +94,6 @@ function AddRequest(props: IAddRequestProps) {
     loadSubCategories,
     isCategoryWithPaymentTwo,
     isPaymentTo,
-    subCategoryLabel,
     isMarriageGift,
     isAddIcon,
     isPaymentToSelected,
@@ -148,7 +146,7 @@ function AddRequest(props: IAddRequestProps) {
                     isSubCategoryMandatory ? styles.categoryLabel : undefined
                   }
                 >
-                  {subCategoryLabel}
+                  Sub-Category
                 </span>
                 {canAddSubCategory && (
                   <i
@@ -165,11 +163,7 @@ function AddRequest(props: IAddRequestProps) {
               selectedCategory?.name === "Freelancer Payment" ||
               selectedCategory?.name === "Vendor Payments"
                 ? selectedTypeOfService
-                : selectedCategory?.name ===
-                      "Transfer of funds-miscellaneous" ||
-                    selectedCategory?.name === "Labour Welfare Fund"
-                  ? selectedVendor
-                  : selectedSubCategory
+                : selectedSubCategory
             }
             //onChange={(e) => setSelectedTypeOfService(e.value)}
             onChange={(e) => {
@@ -178,11 +172,6 @@ function AddRequest(props: IAddRequestProps) {
                 selectedCategory?.name === "Vendor Payments"
               ) {
                 setSelectedTypeOfService(e.value);
-              } else if (
-                selectedCategory?.name === "Transfer of funds-miscellaneous" ||
-                selectedCategory?.name === "Labour Welfare Fund"
-              ) {
-                setSelectedVendor(e.value);
               } else {
                 setSelectedSubCategory(e.value);
               }
@@ -356,6 +345,7 @@ function AddRequest(props: IAddRequestProps) {
             placeholder="Enter"
             value={invoiceNumber}
             onChange={(e) => setInvoiceNumber(e.target.value)}
+            labelClassName={styles.categoryLabel}
           />
         )}
 
@@ -566,17 +556,14 @@ function AddRequest(props: IAddRequestProps) {
       )}
       <CustomDialog
         title={
-          popupMode === "ADD"
-            ? popupType === "VENDOR"
-              ? "Add Vendor"
-              : "Add Freelancer"
-            : popupType === "VENDOR"
-              ? "View Vendor"
-              : "View Freelancer"
+          `${popupMode === "ADD" ? "Add" : popupMode === "EDIT" ? "Edit" : "View"} ${
+            popupType === "VENDOR" ? "Vendor" : "Freelancer"
+          }`
         }
         visible={showPopup}
         onHide={() => setShowPopup(false)}
         size="lg"
+        fullHeight
         animate
       >
         {/* VENDOR */}
@@ -586,10 +573,11 @@ function AddRequest(props: IAddRequestProps) {
             onClose={() => setShowPopup(false)}
             fetchVendorsDetails={refreshVendors}
             selectedVendor={
-              popupMode === "VIEW" ? selectedVendorForPopup : null
+              popupMode === "ADD" ? null : selectedVendorForPopup
             }
             mode={popupMode}
-            setVendorMode={() => {}}
+            setVendorMode={setPopupMode}
+            openedFromRequest
             onAddNewVendorClick={() => {}}
             vendorData={vendors}
           />
@@ -602,10 +590,11 @@ function AddRequest(props: IAddRequestProps) {
             onClose={() => setShowPopup(false)}
             fetchFreelancersDetails={refreshFreelancers}
             selectedFreelancer={
-              popupMode === "VIEW" ? selectedFreelancerForPopup : null
+              popupMode === "ADD" ? null : selectedFreelancerForPopup
             }
             mode={popupMode}
-            setFreelancerMode={() => {}}
+            setFreelancerMode={setPopupMode}
+            openedFromRequest
             onAddNewFreelancerClick={() => {}}
             freelancerData={freelancers}
           />

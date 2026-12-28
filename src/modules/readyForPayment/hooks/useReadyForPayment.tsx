@@ -24,8 +24,6 @@ import {
   fetchRequestPayment,
   completeBulkPayment,
   fetchAccountChoices,
-  fetchVendors,
-  fetchFreelancers,
   markRequestCompleted,
 } from "../services/ReadyForPaymentServices";
 import {
@@ -71,22 +69,7 @@ const useReadyForPayment = (_props: IReadyForPaymentProps) => {
     IRequestPaymentData[]
   >([]);
 
-  const [vendorData, setVendorData] = useState<any[]>([]);
-  const [freelancerData, setFreelancerData] = useState<any[]>([]);
   const [hiddenRowIds, setHiddenRowIds] = useState<number[]>([]);
-
-  useEffect(() => {
-    const loadData = async () => {
-      const vendors = await fetchVendors();
-      const freelancers = await fetchFreelancers();
-
-      setVendorData(vendors?.data || []);
-      setFreelancerData(freelancers?.data || []);
-    };
-
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    loadData();
-  }, []);
 
   useEffect(() => {
     const loadAccountCategories = async () => {
@@ -384,23 +367,6 @@ const useReadyForPayment = (_props: IReadyForPaymentProps) => {
         // TDS
         const tds = Number(curRecord?.TDS || 0);
 
-        // Remarks from Vendor / Freelancer
-        let remarks = "";
-
-        if (item.VendorName?.VendorName) {
-          const vendor = vendorData.find(
-            (v) => v.VendorName === item.VendorName?.VendorName,
-          );
-
-          remarks = vendor?.AdditionalDetails || "";
-        } else if (item.PaymentFor?.FreelancerName) {
-          const freelancer = freelancerData.find(
-            (f) => f.FreelancerName === item.PaymentFor?.FreelancerName,
-          );
-
-          remarks = freelancer?.AdditionalDetails || "";
-        }
-
         // Payment To
         const paymentTo =
           item.VendorName?.VendorName ||
@@ -427,8 +393,6 @@ const useReadyForPayment = (_props: IReadyForPaymentProps) => {
           // Advance and Payable Amount
           matchesSearch(advanceAmount, search) ||
           matchesSearch(payableAmount, search) ||
-          // Remarks
-          matchesSearch(remarks, search) ||
           // Additional Finance Details
           matchesSearch(curRecord?.InvoiceNumber, search) ||
           matchesSearch(curRecord?.Reference, search) ||
@@ -520,8 +484,6 @@ const useReadyForPayment = (_props: IReadyForPaymentProps) => {
     });
   }, [
     readyForPaymentData,
-    vendorData,
-    freelancerData,
     hiddenRowIds,
     selectedCategoryFilter,
     searchText,
@@ -607,8 +569,6 @@ const useReadyForPayment = (_props: IReadyForPaymentProps) => {
     setSearchText,
     filteredData,
     requestPaymentData,
-    vendorData,
-    freelancerData,
     onRowSelect,
     hideRow,
     refreshTable,

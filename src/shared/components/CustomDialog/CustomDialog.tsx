@@ -11,6 +11,7 @@ type ICustomDialogProps = {
   children?: React.ReactNode;
   size?: "sm" | "md" | "lg";
   fixedHeight?: boolean;
+  fullHeight?: boolean;
   animate: boolean;
   compact?: boolean;
 };
@@ -22,6 +23,7 @@ function CustomDialog({
   children,
   size = "lg",
   fixedHeight = true,
+  fullHeight = false,
   animate,
   compact = false,
 }: ICustomDialogProps) {
@@ -52,6 +54,7 @@ function CustomDialog({
           {
             [styles.visible]: show,
             [styles.fixedHeight]: fixedHeight,
+            [styles.fullHeight]: fullHeight,
             [styles.animate]: animate,
             [styles.compact]: compact,
           },

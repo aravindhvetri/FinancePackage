@@ -6,13 +6,20 @@ import CustomDropdown from "../../../../shared/components/CustomDropdown/CustomD
 import CustomTextarea from "../../../../shared/components/CustomTextarea/CustomTextarea";
 import { mapToDropdownOptions } from "../../../../shared/utils/DropdownUtils";
 import styles from "./AddFreelancer.module.scss";
+import DetailsView from "../../../../shared/components/DetailsView/DetailsView";
 import useAddFreelancer from "../../hooks/useAddFreelancer";
 import { IAddFreelancerProps } from "../../entities/types";
 
 // AddFreelancer view.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 function AddFreelancer(props: IAddFreelancerProps) {
-  const { onClose, mode, setFreelancerMode } = props;
+  const {
+    onClose,
+    mode,
+    setFreelancerMode,
+    openedFromRequest,
+    canEdit = true,
+  } = props;
   const {
     freelancerName,
     setFreelancerName,
@@ -45,6 +52,8 @@ function AddFreelancer(props: IAddFreelancerProps) {
     handleSubmit,
     isViewMode,
     handleDeleteFreelancer,
+    canDelete,
+    handleCancel,
   } = useAddFreelancer(props);
 
   return (
@@ -52,24 +61,58 @@ function AddFreelancer(props: IAddFreelancerProps) {
       <div className={styles.formHeader}>
         {mode === "VIEW" && (
           <>
-            <button className={styles.reqEditBtn}>
-              <i
-                className="fa-solid fa-pen-to-square"
-                onClick={() => setFreelancerMode("EDIT")}
-                title="Edit Freelancer"
-              />
-            </button>
-            <button className={styles.reqEditBtn}>
-              <i
-                className="fa-solid fa-trash"
-                onClick={() => setShowProceedPopup(true)}
-                title="Edit Freelancer"
-              />
-            </button>
+            {canEdit && (
+              <button className={styles.reqEditBtn}>
+                <i
+                  className="fa-solid fa-pen-to-square"
+                  onClick={() => setFreelancerMode("EDIT")}
+                  title="Edit Freelancer"
+                />
+              </button>
+            )}
+            {!openedFromRequest && canDelete && (
+              <button className={styles.reqEditBtn}>
+                <i
+                  className="fa-solid fa-trash"
+                  onClick={() => setShowProceedPopup(true)}
+                  title="Delete Freelancer"
+                />
+              </button>
+            )}
           </>
         )}
       </div>
       <div className={styles.container}>
+        {mode === "VIEW" ? (
+          <DetailsView
+            items={[
+              { label: "Freelancer Name", value: freelancerName },
+              { label: "Mobile Number", value: mobileNo },
+              { label: "GST Freelancer", value: checked ? "Yes" : "No" },
+              ...(checked ? [{ label: "GST Number", value: gstNumber }] : []),
+              { label: "Email Id", value: emailId },
+              { label: "Type", value: selectedTypeOfServices?.name },
+              { label: "Account Name", value: accountName },
+              { label: "Bank Name", value: bankName },
+              { label: "Bank Account Number", value: bankAccNo },
+              { label: "Bank IFSC Code", value: bankIfscCode },
+              { label: "Additional Details", value: additionalDetails },
+              {
+                label: "Attachment",
+                value: existingAttachment && (
+                  <a
+                    href={existingAttachment.ServerRelativeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.downloadLink}
+                  >
+                    {existingAttachment.FileName}
+                  </a>
+                ),
+              },
+            ]}
+          />
+        ) : (
         <div className={styles.formGrid}>
           <CustomInput
             label="Freelancer Name"
@@ -151,6 +194,7 @@ function AddFreelancer(props: IAddFreelancerProps) {
               value={gstNumber}
               onChange={(e) => setGstNumber(e.target.value)}
               disabled={isViewMode}
+              labelClassName={styles.categoryLabel}
             />
           )}
 
@@ -279,21 +323,22 @@ function AddFreelancer(props: IAddFreelancerProps) {
             )} */}
           </div>
         </div>
+        )}
 
-        <div className={styles.buttonsContainer}>
-          <CustomButton
-            className={styles.cancelButton}
-            label="Cancel"
-            onClick={onClose}
-          />
-          {mode !== "VIEW" && (
+        {mode !== "VIEW" && (
+          <div className={styles.buttonsContainer}>
+            <CustomButton
+              className={styles.cancelButton}
+              label="Cancel"
+              onClick={handleCancel}
+            />
             <CustomButton
               className={styles.submitButton}
               label={mode === "EDIT" ? "Update" : "Submit"}
               onClick={handleSubmit}
             />
-          )}
-        </div>
+          </div>
+        )}
         {showProceedPopup && (
           <div className={styles.confirmOverlay}>
             <div className={styles.confirmBox}>

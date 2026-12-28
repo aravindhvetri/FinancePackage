@@ -130,13 +130,6 @@
   border-top: 1px solid #e2e8f0;
 }
 
-.selectAllBox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: 20px;
-}
-
 .confirmOverlay {
   position: fixed;
   inset: 0;
@@ -362,11 +355,6 @@
   text-align: center;
 }
 
-.selectAllText {
-  font-weight: 600;
-  font-size: 13.5px;
-}
-
 .loaderWrapper {
   background-color: white;
   display: flex;
@@ -519,22 +507,6 @@
   border: 0;
   border-bottom: 1px solid #d5e6d8;
   background: #edf6ef;
-}
-
-.selectAllBox {
-  height: 38px;
-  margin-right: 0;
-  padding: 0 12px;
-  border: 1px solid #b9d2bd;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(35, 68, 47, 0.06);
-}
-
-.selectAllText {
-  color: #233447;
-  font-size: 13.5px;
-  font-weight: 600;
 }
 
 .filterDropdown,

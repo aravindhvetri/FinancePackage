@@ -14,35 +14,14 @@ export const getReadyForPaymentTableColumns = (
   { context }: IReadyForPaymentProps,
   {
     requestPaymentData,
-    vendorData,
-    freelancerData,
+    filteredData,
+    isSelectedAll,
+    handleSelectAll,
     onRowSelect,
     hideRow,
     formatDate,
   }: ReturnType<typeof useReadyForPayment>,
 ) => {
-  function rowRemarks(rowData: IPaymentRequestData) {
-    // Vendor case
-    if (rowData.VendorName?.VendorName) {
-      const vendor = vendorData.find(
-        (v) => v.VendorName === rowData.VendorName?.VendorName,
-      );
-
-      return <span>{vendor?.AdditionalDetails || "-"}</span>;
-    }
-
-    // Freelancer case
-    if (rowData.PaymentFor?.FreelancerName) {
-      const freelancer = freelancerData.find(
-        (f) => f.FreelancerName === rowData.PaymentFor?.FreelancerName,
-      );
-
-      return <span>{freelancer?.AdditionalDetails || "-"}</span>;
-    }
-
-    return <span>-</span>;
-  }
-
   function rowPaymentTo(rowData: IPaymentRequestData) {
     const paymentType = rowData.PaymentType;
     console.log("paymentTypeeee", paymentType);
@@ -288,7 +267,15 @@ export const getReadyForPaymentTableColumns = (
 
   const columns: ColumnConfig[] = [
                 {
-                  header: "",
+                  header: (
+                    <input
+                      type="checkbox"
+                      checked={isSelectedAll(filteredData)}
+                      onChange={handleSelectAll}
+                      title="Select All"
+                      aria-label="Select All"
+                    />
+                  ),
                   body: (rowData: IPaymentRequestData) => {
                     return (
                       <input
@@ -407,11 +394,6 @@ export const getReadyForPaymentTableColumns = (
                   header: "Requested By",
                   style: { minWidth: "145px" },
                   body: (rowData) => rowRequestedBy(rowData),
-                },
-                {
-                  header: "Remarks",
-                  style: { minWidth: "150px" },
-                  body: (rowData) => rowRemarks(rowData),
                 },
               ];
 

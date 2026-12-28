@@ -6,7 +6,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    
+    // Tabs and icons stay visible while the popup scrolls. The negative offsets
+    // cover the popup body's top padding.
+    position: sticky;
+    top: -10px;
+    z-index: 10;
+    margin-top: -10px;
+    padding-top: 10px;
+    background-color: #fff;
 }
 
 .editTabs {

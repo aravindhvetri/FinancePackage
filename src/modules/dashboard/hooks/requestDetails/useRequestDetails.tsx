@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
 import * as React from "react";
-import { constants } from "../../../../config/constants";
 import { IRequestDetailsProps } from "../../entities/types";
 import { useState } from "react";
 import { deleteMyRequest } from "../../services/DashboardServices";
@@ -8,25 +7,24 @@ import { useToastNotifier } from "../../../../context/ToastContext";
 
 // Data and state layer for RequestDetails.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-const useRequestDetails = ({ selectedRow, onClose, onCloneRequest }: IRequestDetailsProps) => {
+const useRequestDetails = ({
+  selectedRow,
+  onClose,
+  onCloneRequest,
+  refreshDashboard,
+}: IRequestDetailsProps) => {
   const toast = useToastNotifier();
   const [activeEditTab, setActiveEditTab] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
+  const [formResetKey, setFormResetKey] = useState(0);
   const [showHistoryPopup, setShowHistoryPopup] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-
-  const showPaymentAction =
-    (selectedRow?.PaymentProcess === constants.PaymentProcess.Completed &&
-      selectedRow?.FinanceTeamAction === constants.FinanceTeamAction.CancelPayment) ||
-    (selectedRow?.PaymentProcess === constants.PaymentProcess.Inprogress &&
-      selectedRow?.FinanceTeamAction === constants.FinanceTeamAction.OnHold);
 
   const editTabs = [
     { id: 0, label: "Info" },
     { id: 1, label: "Attachments" },
     { id: 2, label: "Approvals" },
     { id: 3, label: "Payments" },
-    ...(showPaymentAction ? [{ id: 4, label: "Payment Action" }] : []),
   ];
 
   const approvalHistoryData = React.useMemo(() => {
@@ -52,6 +50,12 @@ const useRequestDetails = ({ selectedRow, onClose, onCloneRequest }: IRequestDet
     }),
   );
 
+  // Leaves edit mode; a new key remounts the form with the saved values.
+  const handleCancelEdit = (): void => {
+    setIsEditing(false);
+    setFormResetKey((key) => key + 1);
+  };
+
   const handleDeleteRequest = async () => {
     if (!selectedRow?.Id) {
       toast.error("Invalid request");
@@ -67,8 +71,8 @@ const useRequestDetails = ({ selectedRow, onClose, onCloneRequest }: IRequestDet
 
       onClose(); // close Edit modal
 
-      // optional: refresh dashboard data
-      window.location.reload();
+      // Reloads the table data only; the page, tab and filters stay as they are.
+      refreshDashboard();
     } else {
       toast.error("Failed to delete request");
       console.error(error);
@@ -87,11 +91,14 @@ const useRequestDetails = ({ selectedRow, onClose, onCloneRequest }: IRequestDet
     setActiveEditTab,
     isEditing,
     setIsEditing,
+    formResetKey,
+    handleCancelEdit,
     showHistoryPopup,
     setShowHistoryPopup,
     showDeleteConfirm,
     setShowDeleteConfirm,
     editTabs,
+    canModifyRequest: approvalHistoryData.length === 0,
     approvalHistoryTableData,
     handleDeleteRequest,
     handleCloneRequest,

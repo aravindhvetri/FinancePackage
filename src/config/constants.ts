@@ -21,10 +21,6 @@ export namespace constants {
     Symbol: "₹",
   } as const;
 
-  /* ===== Groups ===== */
-  // export const ManagerGroupId = "89f06eed-8c60-4435-9abf-0f68c7e72182";
-  export const ManagerGroupId = "936e8d49-7b43-4874-890b-ee3e475f6f41";
-
   /* ===== Status values ===== */
   export const RequestStatus = {
     Inprogress: "Inprogress",
