@@ -1,0 +1,68 @@
+.topBar {
+  position: relative;
+  display: flex;
+  flex: 0 0 64px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 28px;
+  border: 1px solid #e1e9ef;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(28, 54, 75, 0.04);
+
+  &::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    border-radius: 0 0 17px 17px;
+    background: linear-gradient(90deg, #39a452, #13c9bb);
+    content: "";
+  }
+}
+
+.companyLogo {
+  display: block;
+  width: 190px;
+  max-height: 42px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.productName {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #399d50;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.productDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #12c9bb;
+}
+
+@media (max-width: 760px) {
+  .topBar {
+    flex-basis: 58px;
+    padding: 0 16px;
+  }
+
+  .companyLogo {
+    width: 145px;
+  }
+
+  .productName {
+    gap: 7px;
+    font-size: 13px;
+  }
+}

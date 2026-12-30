@@ -1,0 +1,14 @@
+.payee {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.viewButton {
+  border: none;
+  border-radius: 4px;
+  padding: 3px 6px;
+  background-color: #0f763c;
+  color: #fff;
+  cursor: pointer;
+}
