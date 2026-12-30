@@ -1,5 +1,9 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
-import { generateExcel } from "../../../shared/utils/generateExcel";
+import {
+  generateExcel,
+  IExcelColumn,
+} from "../../../shared/utils/generateExcel";
+import { useToastNotifier } from "../../../context/ToastContext";
 import { PAYMENT_HISTORY_EXPORT_NAME } from "../entities/constants";
 import { constants } from "../../../config/constants";
 import { IPaymentHistoryProps } from "../entities/types";
@@ -14,13 +18,14 @@ import { useFilterSetter, useModuleFilters } from "../../../shared/hooks/useModu
 import { IRequestPaymentData } from "../../../types/Types";
 import { fetchPaymentRequests, fetchRequestPayment } from "../services/PaymentHistoryServices";
 import {
-  formatCurrency,
+  getCurrencySymbol,
   normalizeAmountSearch,
 } from "../../../shared/utils/CommonUtils";
 
 // Data and state layer for PaymentHistory.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 const usePaymentHistory = (_props: IPaymentHistoryProps) => {
+  const toast = useToastNotifier();
   const [mergedData, setMergedData] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const today = new Date();
@@ -301,72 +306,101 @@ const usePaymentHistory = (_props: IPaymentHistoryProps) => {
     }
   };
 
-  const exportToExcel = () => {
-    const exportData: any[] = [];
+  // Each payment in one row; partial payments follow it as collapsible rows.
+  const exportToExcel = (): void => {
+    const exportRows = mergedData.flatMap((row) => {
+      const isPartial = row.children?.length > 1;
+      const single = row.children?.[0];
+      const main = {
+        isDetail: false,
+        currency: row.PaymentCurrency,
+        type: "Main Payment",
+        requestId: row.requestID,
+        date: isPartial ? "-" : row.date || "-",
+        paymentTo: row.paymentTo,
+        taxable: row.taxableAmount,
+        cgst: row.cgst || "-",
+        sgst: row.sgst || "-",
+        igst: row.igst || "-",
+        invoice: row.invoiceAmount,
+        tds: row.tds || "-",
+        otherDeductions: row.otherDeductions || "-",
+        paid: row.totalPaid,
+        account: isPartial ? "-" : row.accountType || "-",
+        paidDate: row.paidDate || "-",
+        reference: isPartial ? "-" : single?.reference || "-",
+        remarks: isPartial ? "-" : single?.remarks || "-",
+        requestedBy: row.personName,
+      };
+      if (!isPartial) return [main];
 
-    mergedData.forEach((row) => {
-      const isPartialPayment = row.children?.length > 1;
-
-      // 🔷 Parent Row
-      exportData.push({
-        Type: "Main Payment",
-        "Request Id": row.requestID,
-        Date: isPartialPayment ? "-" : row.date || "-",
-        "Payment To": row.paymentTo,
-        "Taxable Amount": formatCurrency(row.FinalApprovedAmount, row.PaymentCurrency),
-        CGST: formatCurrency(row.cgst, row.PaymentCurrency),
-        SGST: formatCurrency(row.sgst, row.PaymentCurrency),
-        IGST: formatCurrency(row.igst, row.PaymentCurrency),
-        "Invoice Amount": formatCurrency(row.FinalApprovedAmount, row.PaymentCurrency),
-        TDS: formatCurrency(row.tds, row.PaymentCurrency),
-        "Other Deductions": formatCurrency(row.otherDeductions, row.PaymentCurrency),
-        "Paid Amount": formatCurrency(row.totalPaid, row.PaymentCurrency),
-        Account: isPartialPayment ? "-" : row.accountType || "-",
-        "Paid Date": isPartialPayment ? "-" : row.date || "-",
-        "Requested By": row.personName,
-      });
-
-      // 🔶 Child rows (Partial payments)
-      if (isPartialPayment) {
-        row.children.forEach((child: any, index: number) => {
-          exportData.push({
-            Type: "   ↳ Partial Payment",
-            "Request Id": "",
-            Date: child.date,
-            "Payment To": "",
-            "Taxable Amount": "",
-            CGST: "",
-            SGST: "",
-            IGST: "",
-            "Invoice Amount": "",
-            TDS: "",
-            "Other Deductions": "",
-            "Paid Amount": formatCurrency(child.amount, row.PaymentCurrency),
-            Account: child.accountType,
-            "Paid Date": child.date,
-            "Requested By": "",
-          });
-        });
-      }
+      const details = row.children.map((child: any) => ({
+        isDetail: true,
+        currency: row.PaymentCurrency,
+        type: "   ↳ Partial Payment",
+        requestId: "",
+        date: "",
+        paymentTo: "",
+        taxable: "",
+        cgst: "",
+        sgst: "",
+        igst: "",
+        invoice: "",
+        tds: "",
+        otherDeductions: "",
+        paid: child.amount,
+        account: child.accountType || "-",
+        paidDate: child.date || "-",
+        reference: child.reference || "-",
+        remarks: child.remarks || "-",
+        requestedBy: "",
+      }));
+      return [main, ...details];
     });
+    type ExportRow = (typeof exportRows)[number];
+    const amount = (
+      header: string,
+      key: keyof ExportRow,
+    ): IExcelColumn<ExportRow> => ({
+      header,
+      value: (row) => row[key] as string | number,
+      type: "amount",
+      hasTotal: true,
+    });
+    const monthName = monthOptions.find(
+      (month) => month.value === selectedMonth,
+    )?.label;
 
-    generateExcel(exportData, PAYMENT_HISTORY_EXPORT_NAME, [
-      { wch: 18 },
-      { wch: 15 },
-      { wch: 12 },
-      { wch: 22 },
-      { wch: 18 },
-      { wch: 10 },
-      { wch: 10 },
-      { wch: 10 },
-      { wch: 18 },
-      { wch: 8 },
-      { wch: 8 },
-      { wch: 15 },
-      { wch: 15 },
-      { wch: 15 },
-      { wch: 20 },
-    ]);
+    generateExcel<ExportRow>({
+      fileName: PAYMENT_HISTORY_EXPORT_NAME,
+      title: "Payment History",
+      subtitle: `${monthName} ${selectedYear}`,
+      rows: exportRows,
+      getSymbol: (row) => getCurrencySymbol(row.currency),
+      isDetailRow: (row) => row.isDetail,
+      columns: [
+        { header: "Type", value: (row) => row.type },
+        { header: "Request Id", value: (row) => row.requestId },
+        { header: "Date", value: (row) => row.date, type: "date" },
+        { header: "Payment To", value: (row) => row.paymentTo },
+        amount("Taxable Amount", "taxable"),
+        amount("CGST", "cgst"),
+        amount("SGST", "sgst"),
+        amount("IGST", "igst"),
+        amount("Invoice Amount", "invoice"),
+        amount("TDS", "tds"),
+        amount("Other Deductions", "otherDeductions"),
+        amount("Paid Amount", "paid"),
+        { header: "Account", value: (row) => row.account },
+        { header: "Paid Date", value: (row) => row.paidDate, type: "date" },
+        { header: "Reference", value: (row) => row.reference },
+        { header: "Remarks", value: (row) => row.remarks },
+        { header: "Requested By", value: (row) => row.requestedBy },
+      ],
+    }).catch((error) => {
+      console.error("Excel export failed:", error);
+      toast.error("Failed to export Excel");
+    });
   };
 
   const handleRefresh = async () => {

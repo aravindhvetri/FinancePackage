@@ -17,15 +17,27 @@ import { useUserRoleSession } from "../shared/hooks/useUserRoleSession";
 import { getNavItems } from "../shared/utils/NavHelper";
 import { getFirstAccessibleModulePath } from "../shared/utils/ModuleAccessHelper";
 import { IFinanceManagementProps } from "../webparts/financeManagement/App/IFinanceManagementProps";
+import { useAppDispatch } from "../redux/store/store";
+import { setApproverSettings } from "../redux/features/ApproverSettingsSlice";
 
 // App shell that wires the user session and routed modules.
-const AppRouterContent: React.FC<IFinanceManagementProps> = ({ context }) => {
+const AppRouterContent: React.FC<IFinanceManagementProps> = ({
+  context,
+  financeGrpId,
+  managerGrpId,
+  ceoEmail,
+}) => {
   const { isPageLoaded, activeRole, hasAnyAccess, initializeUserSession } =
     useUserRoleSession();
+  const dispatch = useAppDispatch();
 
   useLayoutEffect(() => {
     initializeUserSession(context);
   }, [context, initializeUserSession]);
+
+  useLayoutEffect(() => {
+    dispatch(setApproverSettings({ financeGrpId, managerGrpId, ceoEmail }));
+  }, [dispatch, financeGrpId, managerGrpId, ceoEmail]);
 
   const navItems = useMemo(() => getNavItems(activeRole), [activeRole]);
   const homePath =

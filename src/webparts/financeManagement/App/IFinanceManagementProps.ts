@@ -6,4 +6,7 @@ export interface IFinanceManagementProps {
   hasTeamsContext: boolean;
   userDisplayName: string;
   context: WebPartContext;
+  financeGrpId: string;
+  managerGrpId: string;
+  ceoEmail: string;
 }

@@ -2,6 +2,10 @@ declare interface IFinanceManagementWebPartStrings {
   PropertyPaneDescription: string;
   BasicGroupName: string;
   DescriptionFieldLabel: string;
+  ApproverGroupName: string;
+  FinanceGrpIdFieldLabel: string;
+  ManagerGrpIdFieldLabel: string;
+  CEOEmailFieldLabel: string;
   AppLocalEnvironmentSharePoint: string;
   AppLocalEnvironmentTeams: string;
   AppLocalEnvironmentOffice: string;

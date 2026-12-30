@@ -404,7 +404,7 @@ export const getRequestAttachments = async (requestId: string) => {
   try {
     const items = await SPServices.SPReadItems({
       Listname: constants.ListName.AttachmentsDetailsNew,
-      Select: "*,FileLeafRef,FileRef,Author/Title,Created,FSObjType",
+      Select: "*,FileLeafRef,FileRef,Author/Title,Author/EMail,Created,FSObjType",
       Expand: "Author",
       Topcount: 5000,
     });

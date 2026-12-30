@@ -298,13 +298,7 @@ export const getPaymentHistoryTableColumns = (
                 {
                   //field: "date",
                   header: "Paid Date",
-                  //body: (rowData) => rowData.date || "-",
-                  body: (rowData) =>
-                    rowData.children?.length === 1
-                      ? rowData.date || "-"
-                      : rowData.children?.length === 0
-                        ? rowData.date || "-"
-                        : "-",
+                  body: (rowData) => rowData.paidDate || "-",
                   style: { minWidth: "120px" },
                 },
                 //{ field: "personName", header: "Requested By" },

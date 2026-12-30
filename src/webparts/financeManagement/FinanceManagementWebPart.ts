@@ -20,6 +20,9 @@ import "primereact/resources/themes/bootstrap4-light-blue/theme.css";
 
 export interface IFinanceManagementWebPartProps {
   description: string;
+  FinanceGrpId: string;
+  ManagerGrpId: string;
+  CEOEmail: string;
 }
 
 export default class FinanceManagementWebPart extends BaseClientSideWebPart<IFinanceManagementWebPartProps> {
@@ -35,6 +38,9 @@ export default class FinanceManagementWebPart extends BaseClientSideWebPart<IFin
         hasTeamsContext: !!this.context.sdks.microsoftTeams,
         userDisplayName: this.context.pageContext.user.displayName,
         context: this.context,
+        financeGrpId: this.properties.FinanceGrpId?.trim() || "",
+        managerGrpId: this.properties.ManagerGrpId?.trim() || "",
+        ceoEmail: this.properties.CEOEmail?.trim() || "",
       });
 
     ReactDom.render(
@@ -151,6 +157,20 @@ export default class FinanceManagementWebPart extends BaseClientSideWebPart<IFin
               groupFields: [
                 PropertyPaneTextField("description", {
                   label: strings.DescriptionFieldLabel,
+                }),
+              ],
+            },
+            {
+              groupName: strings.ApproverGroupName,
+              groupFields: [
+                PropertyPaneTextField("FinanceGrpId", {
+                  label: strings.FinanceGrpIdFieldLabel,
+                }),
+                PropertyPaneTextField("ManagerGrpId", {
+                  label: strings.ManagerGrpIdFieldLabel,
+                }),
+                PropertyPaneTextField("CEOEmail", {
+                  label: strings.CEOEmailFieldLabel,
                 }),
               ],
             },

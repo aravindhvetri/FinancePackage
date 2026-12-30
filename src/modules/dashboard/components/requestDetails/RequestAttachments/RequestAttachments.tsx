@@ -6,6 +6,7 @@ import { ConfirmDialog, confirmDialog } from "primereact/confirmdialog";
 import GlobalLoader from "../../../../../shared/components/GlobalLoader/GlobalLoader";
 import loaderLogo from "../../../../../assets/png/TechnoRUCSLogo.png";
 import useRequestAttachments from "../../../hooks/requestDetails/useRequestAttachments";
+import useUploaderPosition from "../../../hooks/requestDetails/useUploaderPosition";
 import { IRequestAttachmentsProps } from "../../../entities/types";
 
 // RequestAttachments view.
@@ -24,6 +25,12 @@ function RequestAttachments(props: IRequestAttachmentsProps) {
     removeSelectedFile,
     deleteRequestAttachment,
   } = useRequestAttachments(props);
+  const getUploaderPosition = useUploaderPosition();
+  // Kept in the row data so the table redraws once the groups have loaded.
+  const rows = files.map((file) => ({
+    ...file,
+    Position: getUploaderPosition(file.Author?.EMail),
+  }));
 
   //  Delete
   const handleDelete = (fileName: string) => {
@@ -179,7 +186,7 @@ function RequestAttachments(props: IRequestAttachmentsProps) {
           />
         ) : (
           <CustomTable
-            value={files}
+            value={rows}
             dataKey={"Id"}
             loading={loading}
             paginator={false}
@@ -223,7 +230,6 @@ function RequestAttachments(props: IRequestAttachmentsProps) {
               {
                 field: "Position",
                 header: "Position",
-                body: () => "Finance",
               },
               {
                 field: "Invoice",

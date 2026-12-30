@@ -31,9 +31,6 @@ const useRequestAttachments = ({ requestId }: IRequestAttachmentsProps) => {
 
     const response = await getRequestAttachments(requestId);
 
-    console.log("Attachment response:", response);
-    console.log("Attachment data:", response.data);
-
     if (response.data) {
       setFiles(response.data);
     }
@@ -74,7 +71,6 @@ const useRequestAttachments = ({ requestId }: IRequestAttachmentsProps) => {
       setNewFiles([]);
 
       await loadFiles();
-      console.log("Files state:", files);
     } catch (error) {
       console.error(error);
 

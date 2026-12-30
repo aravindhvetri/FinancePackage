@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
 import * as React from "react";
-import { constants } from "../../../config/constants";
+import { getPaymentStatus, getPaymentTo } from "../utils/readyForPaymentUtils";
 import styles from "../pages/ReadyForPayment/ReadyForPayment.module.scss";
 import { IPaymentRequestData, ColumnConfig } from "../../../types/Types";
 import { formatCurrency } from "../../../shared/utils/CommonUtils";
@@ -22,47 +22,6 @@ export const getReadyForPaymentTableColumns = (
     formatDate,
   }: ReturnType<typeof useReadyForPayment>,
 ) => {
-  function rowPaymentTo(rowData: IPaymentRequestData) {
-    const paymentType = rowData.PaymentType;
-    console.log("paymentTypeeee", paymentType);
-
-    if (
-      paymentType !== "Employee benefits" &&
-      paymentType !== "Reimbursement" &&
-      paymentType !== "Freelancer Payment"
-    ) {
-      console.log("rowDataaaa", rowData.VendorName);
-      if (rowData.VendorName?.VendorName) {
-        return <span>{rowData.VendorName.VendorName}</span>;
-      }
-
-      if (paymentType === "Salary") {
-        return <span>{rowData.PersonName?.Title}</span>;
-      }
-
-      if (rowData.PaymentFor?.FreelancerName) {
-        return <span>{rowData.PaymentFor.FreelancerName}</span>;
-      }
-
-      return <span>No selection</span>;
-    }
-
-    // Employee benefits / Reimbursement
-    if (
-      paymentType === "Employee benefits" ||
-      paymentType === "Reimbursement"
-    ) {
-      return <span>{rowData.PersonName?.Title}</span>;
-    }
-
-    // Freelancer Payment
-    if (paymentType === "Freelancer Payment") {
-      return <span>{rowData.PaymentFor?.FreelancerName}</span>;
-    }
-
-    return <span>N/A</span>;
-  }
-
   function rowApprovedAmount(rowData: IPaymentRequestData) {
     return <span>{formatCurrency(rowData.FinalApprovedAmount, rowData.PaymentCurrency)}</span>;
   }
@@ -99,39 +58,15 @@ export const getReadyForPaymentTableColumns = (
   }
 
   function rowStatus(rowData: IPaymentRequestData) {
-    if (rowData.PaymentProcess === constants.PaymentProcess.Completed) {
-      return (
-        <span className={`${styles.statusBadge} ${styles.completedStatus}`}>
-          Payment Completed
-        </span>
-      );
-    }
-
-    const hasRequest = requestPaymentData.some(
-      (item) => item.RequestID === rowData.Id,
-    );
-
-    const relatedRequest = requestPaymentData.find(
-      (item) => item.RequestID === rowData.Id,
-    );
-
-    const hasParent =
-      relatedRequest &&
-      requestPaymentData.some(
-        (item) => item.ParentReqPayID === relatedRequest.Id,
-      );
-
-    const isPartiallyPaid =
-      rowData.PaymentProcess === constants.PaymentProcess.Inprogress && hasRequest && hasParent;
+    const status = getPaymentStatus(rowData, requestPaymentData);
+    const statusClass = {
+      "Payment Completed": styles.completedStatus,
+      "Partially Paid": styles.partialStatus,
+      "To be Paid": styles.toBePaidStatus,
+    }[status];
 
     return (
-      <span
-        className={`${styles.statusBadge} ${
-          isPartiallyPaid ? styles.partialStatus : styles.toBePaidStatus
-        }`}
-      >
-        {isPartiallyPaid ? "Partially Paid" : "To be Paid"}
-      </span>
+      <span className={`${styles.statusBadge} ${statusClass}`}>{status}</span>
     );
   }
 
@@ -303,7 +238,7 @@ export const getReadyForPaymentTableColumns = (
                 {
                   header: "Payment To",
                   style: { minWidth: "140px" },
-                  body: (rowData) => rowPaymentTo(rowData),
+                  body: (rowData) => <span>{getPaymentTo(rowData)}</span>,
                 },
                 {
                   header: "Taxable Amount",

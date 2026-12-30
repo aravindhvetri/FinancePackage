@@ -3,6 +3,7 @@ import type { INavItem, IPaginatorInfo } from "../types/Types";
 
 export namespace constants {
   /* ===== SharePoint lists and libraries ===== */
+
   export const ListName = {
     PaymentRequestDetails: "PaymentRequestDetails",
     RequestPaymentDetails: "RequestPaymentDetails",
@@ -38,6 +39,14 @@ export namespace constants {
     SchedulePayment: "Schedule Payment",
     OnHold: "On Hold",
     CancelPayment: "Cancel Payment",
+  } as const;
+
+  /* ===== Attachment uploader positions ===== */
+  export const UploaderPosition = {
+    CEO: "CEO",
+    Finance: "Finance",
+    Manager: "Manager",
+    Employee: "Employee",
   } as const;
 
   /* ===== Roles and module access ===== */

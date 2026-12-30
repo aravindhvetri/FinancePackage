@@ -39,6 +39,16 @@
   }
 }
 
+// No drag handle; text longer than the box scrolls.
+.inputTextarea {
+  resize: none !important;
+  overflow-y: auto;
+}
+
+.growingTextarea {
+  max-height: 200px;
+}
+
 .calendar input {
   border: 1px solid #ced4da !important;
   border-radius: 4px !important;

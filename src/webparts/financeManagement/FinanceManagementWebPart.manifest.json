@@ -23,7 +23,10 @@
     "description": { "default": "FinanceManagement description" },
     "officeFabricIconFontName": "Page",
     "properties": {
-      "description": "FinanceManagement"
+      "description": "FinanceManagement",
+      "FinanceGrpId": "",
+      "ManagerGrpId": "",
+      "CEOEmail": ""
     }
   }]
 }

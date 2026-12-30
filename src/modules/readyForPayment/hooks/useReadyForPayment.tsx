@@ -1,11 +1,19 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
 import { constants } from "../../../config/constants";
-import { generateExcel } from "../../../shared/utils/generateExcel";
+import {
+  generateExcel,
+  IExcelColumn,
+} from "../../../shared/utils/generateExcel";
 import {
   EMPTY_TOTALS,
   READY_FOR_PAYMENT_EXPORT_NAME,
 } from "../entities/constants";
-import { formatDate, isSelectedAll } from "../utils/readyForPaymentUtils";
+import {
+  formatDate,
+  getPaymentStatus,
+  getPaymentTo,
+  isSelectedAll,
+} from "../utils/readyForPaymentUtils";
 import { ICurrencyTotals, IReadyForPaymentProps } from "../entities/types";
 import { useState, useEffect } from "react";
 import {
@@ -405,65 +413,91 @@ const useReadyForPayment = (_props: IReadyForPaymentProps) => {
     return filtered;
   }
 
-  const exportToExcel = () => {
+  // Same columns, order and values as the table, plus a few finance details.
+  const exportToExcel = (): void => {
     const exportData = filteredData.map((row) => {
       const record = requestPaymentData.find((r) => r.RequestID === row.Id);
-
+      const parent = requestPaymentData.find(
+        (r) =>
+          r.RequestID === row.Id &&
+          r.FinalAmount !== null &&
+          r.FinalAmount !== undefined,
+      );
+      const advance = parent
+        ? requestPaymentData
+            .filter((r) => r.ParentReqPayID === parent.Id)
+            .reduce((sum, r) => sum + Number(r.Amount || 0), 0)
+        : 0;
       const cgst = Number(record?.CGSTAmount || 0);
-      const sgst = Number(record?.SGST || 0);
       const igst = Number(record?.IGSTAmount || 0);
+      const sgst = Number(record?.SGST || 0);
+      const totalGst = cgst + igst + sgst;
+      const invoice = Number(row.FinalApprovedAmount || 0);
 
       return {
-        "Request Id": row.RequestID,
-        Date: formatDate(row.Date),
-
-        "Payment To":
-          row.VendorName?.VendorName ||
-          row.PaymentFor?.FreelancerName ||
-          row.PersonName?.Title ||
-          "-",
-
-        Currency: row.PaymentCurrency?.Title || constants.DefaultCurrency.Title,
-
-        "Taxable Amount":
-          Number(row.FinalApprovedAmount || 0) - (cgst + sgst + igst),
-
-        CGST: cgst,
-        SGST: sgst,
-        IGST: igst,
-
-        "Total GST": cgst + sgst + igst,
-
-        "Invoice Amount": row.FinalApprovedAmount,
-
-        TDS: Number(record?.TDS || 0),
-
-        "Advance Amount": requestPaymentData
-          .filter((r) => r.ParentReqPayID === row.Id)
-          .reduce((sum, r) => sum + Number(r.Amount || 0), 0),
-
-        "Payable Amount": (() => {
-          const curRecord = requestPaymentData.find(
-            (item) => item.RequestID === row.Id && item.FinalAmount !== null,
-          );
-
-          if (!curRecord) return 0;
-
-          const sumOfAmount = requestPaymentData
-            .filter((item) => item.ParentReqPayID === curRecord.Id)
-            .reduce((sum, item) => sum + Number(item.Amount || 0), 0);
-
-          return Number(curRecord.FinalAmount || 0) - sumOfAmount;
-        })(),
-
-        Status: row.PaymentProcess,
-
-        "Requested By": row.Author?.Title || "-",
-        "Approved By": row.FinalApprovalBy?.Title,
+        row,
+        cgst,
+        igst,
+        sgst,
+        totalGst,
+        invoice,
+        taxable: invoice - totalGst,
+        tds: Number(record?.TDS || 0),
+        advance,
+        payable: parent ? Number(parent.FinalAmount || 0) - advance : 0,
       };
     });
+    type ExportRow = (typeof exportData)[number];
+    const amount = (
+      header: string,
+      value: (item: ExportRow) => number,
+    ): IExcelColumn<ExportRow> => ({
+      header,
+      value,
+      type: "amount",
+      hasTotal: true,
+    });
 
-    generateExcel(exportData, READY_FOR_PAYMENT_EXPORT_NAME);
+    generateExcel<ExportRow>({
+      fileName: READY_FOR_PAYMENT_EXPORT_NAME,
+      title: "Ready For Payment",
+      rows: exportData,
+      getSymbol: ({ row }) => getCurrencySymbol(row.PaymentCurrency),
+      columns: [
+        { header: "Request Id", value: ({ row }) => row.RequestID },
+        { header: "Date", value: ({ row }) => formatDate(row.Date), type: "date" },
+        { header: "Payment To", value: ({ row }) => getPaymentTo(row) },
+        {
+          header: "Currency",
+          value: ({ row }) =>
+            row.PaymentCurrency?.Title || constants.DefaultCurrency.Title,
+        },
+        amount("Taxable Amount", (item) => item.taxable),
+        amount("CGST", (item) => item.cgst),
+        amount("IGST", (item) => item.igst),
+        amount("SGST", (item) => item.sgst),
+        amount("Total GST", (item) => item.totalGst),
+        amount("Invoice Amount", (item) => item.invoice),
+        amount("TDS", (item) => item.tds),
+        amount("Advance Amount", (item) => item.advance),
+        amount("Payable Amount", (item) => item.payable),
+        {
+          header: "Status",
+          value: ({ row }) => getPaymentStatus(row, requestPaymentData),
+        },
+        {
+          header: "Requested By",
+          value: ({ row }) => row.Author?.Title || row.PersonName?.Title || "-",
+        },
+        {
+          header: "Approved By",
+          value: ({ row }) => row.FinalApprovalBy?.Title || "-",
+        },
+      ],
+    }).catch((error) => {
+      console.error("Excel export failed:", error);
+      toast.error("Failed to export Excel");
+    });
   };
 
   // Paste this instead

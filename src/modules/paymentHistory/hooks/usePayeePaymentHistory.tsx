@@ -1,5 +1,9 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
-import { generateExcel } from "../../../shared/utils/generateExcel";
+import {
+  generateExcel,
+  IExcelColumn,
+} from "../../../shared/utils/generateExcel";
+import { useToastNotifier } from "../../../context/ToastContext";
 import { PAYEE_PAYMENT_HISTORY_EXPORT_NAME, PAYEE_MONTH_OPTIONS } from "../entities/constants";
 import { renderAmountOrDash } from "../utils/paymentHistoryUtils";
 import { IPayeePaymentHistoryProps } from "../entities/types";
@@ -18,12 +22,16 @@ import { useFilterSetter, useModuleFilters } from "../../../shared/hooks/useModu
 import { useNavigate, useParams } from "react-router-dom";
 import { ICommonPageProps, PayeeType } from "../../../types/Types";
 import { fetchPaymentRequests, fetchRequestPayment } from "../services/PaymentHistoryServices";
-import { formatCurrency } from "../../../shared/utils/CommonUtils";
+import {
+  formatCurrency,
+  getCurrencySymbol,
+} from "../../../shared/utils/CommonUtils";
 import { constants } from "../../../config/constants";
 
 // Data and state layer for PayeePaymentHistory.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 const usePayeePaymentHistory = ({ navigateType, backPath }: IPayeePaymentHistoryProps) => {
+  const toast = useToastNotifier();
   const { id } = useParams();
   const navigate = useNavigate();
   const navigateId = id ? Number(id) : null;
@@ -204,25 +212,54 @@ const usePayeePaymentHistory = ({ navigateType, backPath }: IPayeePaymentHistory
       .map((year) => ({ label: String(year), value: year })),
   ];
 
-  const exportToExcel = () => {
+  // Same columns as the table, plus the currency.
+  const exportToExcel = (): void => {
     if (!filteredData.length) return;
 
-    const exportData = filteredData.map((row) => ({
-      "Request ID": row.requestId,
-      "Payment To": row.paymentTo,
-      "Payment Type": row.paymentType,
-      Currency: row.PaymentCurrency?.Title || constants.DefaultCurrency.Title,
-      "Invoice Amount": row.finalApprovedAmount,
-      CGST: row.cgst,
-      SGST: row.sgst,
-      IGST: row.igst,
-      TDS: row.tds,
-      "Paid Amount": row.amount,
-      Account: row.account,
-      "Paid Date": row.date,
-    }));
+    type ExportRow = (typeof filteredData)[number];
+    const amount = (
+      header: string,
+      key: string,
+    ): IExcelColumn<ExportRow> => ({
+      header,
+      value: (row) => row[key] || "-",
+      type: "amount",
+    });
+    const monthName = constants.MonthOptions.find(
+      (month) => month.value === selectedMonth,
+    )?.label;
 
-    generateExcel(exportData, PAYEE_PAYMENT_HISTORY_EXPORT_NAME);
+    generateExcel<ExportRow>({
+      fileName: PAYEE_PAYMENT_HISTORY_EXPORT_NAME,
+      title: "Payee Payment History",
+      subtitle:
+        [monthName, selectedYear].filter(Boolean).join(" ") || "All payments",
+      rows: filteredData,
+      getSymbol: (row) => getCurrencySymbol(row.PaymentCurrency),
+      columns: [
+        { header: "Request ID", value: (row) => row.requestId },
+        { header: "Payment To", value: (row) => row.paymentTo || "-" },
+        { header: "Payment Type", value: (row) => row.paymentType },
+        {
+          header: "Currency",
+          value: (row) =>
+            row.PaymentCurrency?.Title || constants.DefaultCurrency.Title,
+        },
+        // Request amounts repeat on each of its payments, so only the paid
+        // amount is totalled.
+        amount("Invoice Amount", "finalApprovedAmount"),
+        amount("CGST", "cgst"),
+        amount("SGST", "sgst"),
+        amount("IGST", "igst"),
+        amount("TDS", "tds"),
+        { ...amount("Paid Amount", "amount"), hasTotal: true },
+        { header: "Account", value: (row) => row.account },
+        { header: "Paid Date", value: (row) => row.date, type: "date" },
+      ],
+    }).catch((error) => {
+      console.error("Excel export failed:", error);
+      toast.error("Failed to export Excel");
+    });
   };
 
   useEffect(() => {

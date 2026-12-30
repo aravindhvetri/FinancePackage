@@ -9,12 +9,14 @@ import FreelancerFilterSlice from "../features/FreelancerFilterSlice";
 import ReadyForPaymentFilterSlice from "../features/ReadyForPaymentFilterSlice";
 import PaymentHistoryFilterSlice from "../features/PaymentHistoryFilterSlice";
 import PayeePaymentHistoryFilterSlice from "../features/PayeePaymentHistoryFilterSlice";
+import ApproverSettingsSlice from "../features/ApproverSettingsSlice";
 
 export const store = configureStore({
   reducer: {
     MainSPContext: MainSPContextSlice,
     CurrentUser: CurrentUserSlice,
     Data: DataSlice,
+    ApproverSettings: ApproverSettingsSlice,
     DashboardFilter: DashboardFilterSlice,
     VendorFilter: VendorFilterSlice,
     FreelancerFilter: FreelancerFilterSlice,
